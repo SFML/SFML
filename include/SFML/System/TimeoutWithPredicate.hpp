@@ -135,7 +135,7 @@ private:
 ///
 /// Functions that support taking a `sf::TimeoutWithPredicate`
 /// internally break their implementation down into discrete
-/// phases after which the predicate is re-evalutated. If a
+/// phases after which the predicate is re-evaluated. If a
 /// phase itself requires calling a blocking function, the
 /// timeout value provided to the blocking function is
 /// specified by providing a period value when initially
@@ -186,7 +186,7 @@ private:
 /// // buffer contains at least 1024 bytes of data
 ///
 /// // Predicate timeout, based on data shared by multiple threads
-/// // Set evalutation frequency to 100 milliseconds
+/// // Set evaluation frequency to 100 milliseconds
 /// std::vector<char> receivedData;
 /// std::mutex mutex;
 /// bool applicationRunning = true;

@@ -252,7 +252,7 @@ TEST_CASE("[Audio] sf::Music", runAudioDeviceTests())
     {
         sf::Music music;
 
-        SECTION("Uninitalized")
+        SECTION("Uninitialized")
         {
             music.setLoopPoints({sf::seconds(1), sf::seconds(2)});
             const auto [offset, length] = music.getLoopPoints();

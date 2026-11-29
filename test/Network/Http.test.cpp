@@ -137,7 +137,7 @@ TEST_CASE("[Network] sf::Http Connection", runIpV4InternetTests())
             CHECK_FALSE(response.getBody().find("GitHub") == std::string::npos);
         }
 
-        SECTION("Request Non-Existant Resource")
+        SECTION("Request Non-Existent Resource")
         {
             const sf::Http                   http("https://github.com");
             const sf::Http::Response         response = http.sendRequest(sf::Http::Request("RESOURCETHATDOESNOTEXIST"),

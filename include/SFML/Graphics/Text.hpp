@@ -657,7 +657,7 @@ public:
     /// \endcode
     /// The + at cluster 12 is a placeholder for the acute accent.
     /// This can occur if the font provides the glyph for the accent
-    /// seperate from the base glyph e which also has the cluster
+    /// separate from the base glyph e which also has the cluster
     /// value 12. The codepoint é is thus decomposed into a base glyph
     /// and a mark glyph. The cluster value of the mark in such a
     /// decomposition will be identical to the base. Because of this,

@@ -935,7 +935,7 @@ Also available on the website: https://www.sfml-dev.org/changelog.php#sfml-2.3.2
 
 -   [Linux] Fixed an issue where the keypad's key weren't being detected (#910)
 -   [Linux] Revert to Xlib event handling (#934)
--   [Linux] Fixed `XK_*` inconsistency in InpuImpl.cpp (#947)
+-   [Linux] Fixed `XK_*` inconsistency in InputImpl.cpp (#947)
 -   [Linux] Fix `_NET_WM_PING` messages not being replied to properly (#947)
 
 ### Graphics

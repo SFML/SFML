@@ -45,7 +45,7 @@ struct DemoText
         text(*font, sf::String::fromUtf8(message.begin(), message.end()), textSize)
     {
         // Generate per-character effect data
-        // Since this is peformed on the input string data it only has to be done once
+        // Since this is performed on the input string data it only has to be done once
         generateEffectData();
 
         const auto localBounds = text.getLocalBounds();
@@ -209,7 +209,7 @@ struct DemoText
         {
             // Combining marks can't be valid cursor positions so
             // we just skip over trailing glyphs that share the same
-            // cluster value as the base glyph that preceeds them
+            // cluster value as the base glyph that precedes them
             if (previousCluster != 0u && shapedGlyph.cluster == previousCluster)
                 continue;
 
@@ -256,7 +256,7 @@ struct DemoText
             while (shapedGlyph.cluster - previousCluster > 1)
             {
                 // We need to interpolate grapheme's position based on the position
-                // of the preceeding base glyph and the following base glyph
+                // of the preceding base glyph and the following base glyph
                 previousClusterPosition.x += clusterSubWidth;
                 ++previousCluster;
                 cursorPositions.emplace_back(previousClusterPosition);

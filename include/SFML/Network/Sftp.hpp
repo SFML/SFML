@@ -657,9 +657,9 @@ public:
     /// you rename it from an old to a new path.
     ///
     /// If a file exists at the specified new path, depending
-    /// on whether `ovewrite` is set to true, the rename operation
+    /// on whether `overwrite` is set to true, the rename operation
     /// will overwrite it or not. If a directory is being moved,
-    /// the new path must either not point to non-existant
+    /// the new path must either not point to non-existent
     /// directory or a directory that is empty. Non-empty
     /// directories cannot be overwritten by this operation.
     ///
@@ -883,7 +883,7 @@ private:
 /// Because the filesystem operations will be performed on the remote
 /// system, the paths passed to the operations should be valid paths on
 /// the remote system. To guarantee portability, generic POSIX paths should
-/// be used. These use `/` as the path seperator and `.` to refer to the
+/// be used. These use `/` as the path separator and `.` to refer to the
 /// current directory and `..` to refer to the parent directory.
 ///
 /// When logging into the server as a specific user the current directory
@@ -895,7 +895,7 @@ private:
 /// when possible. Calling `getWorkingDirectory()` will return the current
 /// directory as an absolute path. Listing the contents of a directory whose
 /// path is passed as an absolute path will yield directory listing entries
-/// whose paths are extentions of the directory's path and thus also absolute
+/// whose paths are extensions of the directory's path and thus also absolute
 /// paths. The `resolvePath()` function can be used to convert relative paths
 /// or paths containing links into absolute paths without links.
 ///

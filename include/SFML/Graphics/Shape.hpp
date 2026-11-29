@@ -145,7 +145,7 @@ public:
     /// - A bevel join is formed by connecting outline segments with
     ///   a straight line perpendicular to the corner's bissector.
     ///
-    /// The miter limit is used to determine whether ouline segments
+    /// The miter limit is used to determine whether outline segments
     /// around a corner are joined with a bevel or a miter.
     /// When the ratio between the miter length and outline thickness
     /// exceeds the miter limit, a bevel is used instead of a miter.

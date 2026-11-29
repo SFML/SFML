@@ -643,7 +643,7 @@ public:
         m_remaining = duration;
     }
 
-    // Fade out ouline
+    // Fade out outline
     void update(sf::Time frameTime)
     {
         const float ratio = m_remaining / duration;
@@ -663,7 +663,7 @@ private:
 };
 
 ////////////////////////////////////////////////////////////
-// Utilities to create text objets
+// Utilities to create text objects
 ////////////////////////////////////////////////////////////
 
 constexpr unsigned int textSize = 18u;
