@@ -1068,8 +1068,8 @@ std::optional<std::string> TcpSocket::getCurrentCiphersuiteName() const
     if (!m_impl->tlsState)
         return std::nullopt;
 
-    if (const auto* cipersuiteName = mbedtls_ssl_get_ciphersuite(&m_impl->tlsState->sslContext); cipersuiteName)
-        return cipersuiteName;
+    if (const auto* ciphersuiteName = mbedtls_ssl_get_ciphersuite(&m_impl->tlsState->sslContext); ciphersuiteName)
+        return ciphersuiteName;
 
     return std::nullopt;
 }

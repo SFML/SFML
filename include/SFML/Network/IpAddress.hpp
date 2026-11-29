@@ -140,7 +140,7 @@ public:
     ///
     /// \param address String representation of the address
     ///
-    /// \return Address if provided argument was a valid string represenation of an IP address, otherwise `std::nullopt`
+    /// \return Address if provided argument was a valid string representation of an IP address, otherwise `std::nullopt`
     ///
     /// \see `toString`
     ///

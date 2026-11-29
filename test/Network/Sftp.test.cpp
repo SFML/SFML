@@ -187,7 +187,7 @@ TEST_CASE("[Network] sf::Sftp")
         CHECK(sftp.disconnect().getValue() == sf::Sftp::Result::Value::Success);
     }
 
-    SECTION("Connect to non-existant server and timeout")
+    SECTION("Connect to non-existent server and timeout")
     {
         sf::Sftp   sftp;
         const auto result = sftp.connect(sf::IpAddress::Any, 22, sf::milliseconds(1));

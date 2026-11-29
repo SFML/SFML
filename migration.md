@@ -23,7 +23,7 @@ We've introduced a bunch of new dependencies to cover all the improvements:
 ## Deprecations
 
 Deprecated functions remain available and fully functional, though you may receive a compiler warning.
-It is recommended to migrate to the alternatives described below, as they generally provide noticable improvements.
+It is recommended to migrate to the alternatives described below, as they generally provide noticeable improvements.
 
 ### Font Kerning
 

@@ -102,7 +102,7 @@ Color Sprite::getColor() const
 ////////////////////////////////////////////////////////////
 FloatRect Sprite::getLocalBounds() const
 {
-    // Last vertex posiion is equal to texture rect size absolute value
+    // Last vertex position is equal to texture rect size absolute value
     return {{0.f, 0.f}, m_vertices[3].position};
 }
 

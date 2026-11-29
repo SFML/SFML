@@ -179,7 +179,7 @@ bool Font::openFromFile(const std::filesystem::path& filename)
         return false;
     }
 
-    // Open the font, and if succesful save the stream to keep it alive
+    // Open the font, and if successful save the stream to keep it alive
     if (openFromStreamImpl(*stream, type))
     {
         m_stream = stream;
@@ -207,7 +207,7 @@ bool Font::openFromMemory(const void* data, std::size_t sizeInBytes)
     // Create memory stream - the memory is owned by the user
     const auto memoryStream = std::make_shared<MemoryInputStream>(data, sizeInBytes);
 
-    // Open the font, and if succesful save the stream to keep it alive
+    // Open the font, and if successful save the stream to keep it alive
     if (openFromStreamImpl(*memoryStream, "memory"))
     {
         m_stream = memoryStream;

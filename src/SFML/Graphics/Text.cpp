@@ -1183,7 +1183,7 @@ void Text::ensureGeometryUpdate() const
                 glyph.baseline          = y;
 
                 // We give some effort to position the newline glyph "after"
-                // its preceeding glyph taking into account the text direction
+                // its preceding glyph taking into account the text direction
                 if (m_glyphs.size() == 1)
                 {
                     // Nothing but a newline so far, nothing we can do

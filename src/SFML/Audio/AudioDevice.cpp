@@ -703,7 +703,7 @@ bool AudioDevice::initialize()
     // When playing very short audio clips with a low frame count the total
     // number of frames might not be enough to fill the allocated buffer
     // This is more likely the higher the device sample rate is due to a
-    // bigger frame buffer being allocated to accomodate higher sample rate data
+    // bigger frame buffer being allocated to accommodate higher sample rate data
     // Testing shows that if the buffer cannot be entirely filled with data,
     // playing the short audio clip will lead to no audio being output until
     // enough data has been pulled through the node graph to fill an entire
