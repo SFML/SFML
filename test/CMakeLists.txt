@@ -119,15 +119,19 @@ if(SFML_OS_ANDROID)
         )
 
         # Generate proxy script that translates CTest commands into adb shell commands
+        # Catch2 lists the tests into a file on the device, which the host can't read, so redirect the output instead
+        # Batch files split arguments at =, as such json::verbosity=quiet ends up in %4 and %5
         if(CMAKE_HOST_WIN32)
             file(GENERATE OUTPUT "${PROJECT_BINARY_DIR}/run-in-adb-shell.bat" CONTENT
                 "@echo off\n\
                 for %%f in (\"%1\") do set \"exe=%%~nxf\"\n\
+                if \"%~6\"==\"--out\" adb shell \"cd ${TARGET_DIR}; LD_LIBRARY_PATH=${TARGET_DIR} /data/local/tmp/%exe% %2 %3 %4=%5 %8 %9\" > \"%~7\" && exit /b 0 || exit /b 1\n\
                 adb shell \"cd ${TARGET_DIR}; LD_LIBRARY_PATH=${TARGET_DIR} /data/local/tmp/%exe% \\\"%2\\\" \\\"%3\\\" \\\"%4\\\" \\\"%5\\\" \\\"%6\\\" \\\"%7\\\" \\\"%8\\\" \\\"%9\\\"\"\n"
                 FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
         else()
             file(GENERATE OUTPUT "${PROJECT_BINARY_DIR}/run-in-adb-shell.sh" CONTENT
                 "#!/bin/bash\n\
+                [ \"$5\" = \"--out\" ] && exec > \"$6\" && set -- \"\${@:1:4}\" \"\${@:7}\"
                 exe=$(basename $1)
                 adb shell \"cd ${TARGET_DIR}; LD_LIBRARY_PATH=${TARGET_DIR} /data/local/tmp/$exe \\\"$2\\\" \\\"$3\\\" \\\"$4\\\" \\\"$5\\\" \\\"$6\\\" \\\"$7\\\" \\\"$8\\\" \\\"$9\\\"\"\n"
                 FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
