@@ -174,6 +174,16 @@ jobs:
         timeout_minutes: 3
         command: choco install OpenCppCoverage -y
 
+    # The runner image ships LLVM 20, but the MSVC STL of VS 2026 18.12 requires Clang 22 or newer
+    # Can be removed once https://github.com/actions/runner-images/pull/15370 has been rolled out
+    - name: Install LLVM
+      uses: nick-fields/retry@v4
+      if: matrix.platform.name == 'Windows LLVM/Clang'
+      with:
+        max_attempts: 10
+        timeout_minutes: 10
+        command: choco upgrade llvm --version=22.1.8 --allow-downgrade -y
+
     - name: Cache MinGW
       if: matrix.platform.name == 'Windows MinGW'
       id: mingw-cache
