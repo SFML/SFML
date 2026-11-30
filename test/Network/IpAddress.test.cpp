@@ -560,6 +560,7 @@ TEST_CASE("[Network] sf::IpAddress Discovery (IPv4)", runIpV4InternetTests())
         CHECK(ipAddress->toInteger() != 0);
     }
 
+#if SFML_USE_MBEDTLS
     SECTION("Public address (secure)")
     {
         const std::optional<sf::IpAddress>
@@ -570,6 +571,7 @@ TEST_CASE("[Network] sf::IpAddress Discovery (IPv4)", runIpV4InternetTests())
         CHECK(ipAddress->toString() != "0.0.0.0");
         CHECK(ipAddress->toInteger() != 0);
     }
+#endif
 }
 
 TEST_CASE("[Network] sf::IpAddress Discovery (IPv6)", runIpV6InternetTests())
@@ -599,6 +601,7 @@ TEST_CASE("[Network] sf::IpAddress Discovery (IPv6)", runIpV6InternetTests())
                          16>{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
     }
 
+#if SFML_USE_MBEDTLS
     SECTION("Public address (secure)")
     {
         const std::optional<sf::IpAddress>
@@ -611,4 +614,5 @@ TEST_CASE("[Network] sf::IpAddress Discovery (IPv6)", runIpV6InternetTests())
               std::array<std::uint8_t,
                          16>{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
     }
+#endif
 }
