@@ -51,12 +51,12 @@ struct EqualsApproxVector2Matcher : Catch::Matchers::MatcherGenericBase
     }
 
     template <typename U>
-    bool match(const sf::Vector2<U>& other) const
+    [[nodiscard]] bool match(const sf::Vector2<U>& other) const
     {
         return std::abs(other.x - m_value.x) <= m_delta && std::abs(other.y - m_value.y) <= m_delta;
     }
 
-    std::string describe() const override
+    [[nodiscard]] std::string describe() const override
     {
         return "EqualsApprox: {" + std::to_string(m_value.x) + ';' + std::to_string(m_value.y) +
                "} += " + std::to_string(m_delta);
@@ -81,14 +81,14 @@ struct EqualsApproxRectMatcher : Catch::Matchers::MatcherGenericBase
     }
 
     template <typename U>
-    bool match(const sf::Rect<U>& other) const
+    [[nodiscard]] bool match(const sf::Rect<U>& other) const
     {
         return std::abs(other.position.x - m_value.position.x) <= m_delta &&
                std::abs(other.position.y - m_value.position.y) <= m_delta &&
                std::abs(other.size.x - m_value.size.x) <= m_delta && std::abs(other.size.y - m_value.size.y) <= m_delta;
     }
 
-    std::string describe() const override
+    [[nodiscard]] std::string describe() const override
     {
         return "EqualsApprox: {{" + std::to_string(m_value.position.x) + ';' + std::to_string(m_value.position.y) +
                "},{" + std::to_string(m_value.size.x) + ';' + std::to_string(m_value.size.y) +
