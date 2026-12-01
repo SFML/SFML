@@ -727,8 +727,8 @@ bool JoystickImpl::openDInput(unsigned int index)
                               << std::quoted(m_identification.name.toAnsiString())
                               << ": Because this operation is unsupported. "
                               << "This is known to happen under Proton, "
-                              << "treating the device as if already in absolute axis mode."  << std::endl;
-                        break;
+                              << "treating the device as if already in absolute axis mode." << std::endl;
+                        property.dwData = DIPROPAXISMODE_ABS;
                     }
                     else if (FAILED(result))
                     {
@@ -778,8 +778,7 @@ bool JoystickImpl::openDInput(unsigned int index)
                     {
                         if (m_identification.vendorId && m_identification.productId)
                         {
-                            err() << "Blacklisting failing device "
-                                  << std::quoted(m_identification.name.toAnsiString())
+                            err() << "Blacklisting failing device " << std::quoted(m_identification.name.toAnsiString())
                                   << " to prevent repeated attempts at its initialization" << std::endl;
 
                             JoystickBlacklistEntry entry{};
