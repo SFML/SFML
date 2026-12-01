@@ -50,6 +50,7 @@ sfml_set_option(SFML_BUILD_WINDOW ON BOOL "ON to build SFML's Window module. Thi
 sfml_set_option(SFML_BUILD_GRAPHICS ON BOOL "ON to build SFML's Graphics module.")
 sfml_set_option(SFML_BUILD_AUDIO ON BOOL "ON to build SFML's Audio module.")
 sfml_set_option(SFML_BUILD_NETWORK ON BOOL "ON to build SFML's Network module.")
+sfml_set_option(SFML_USE_MBEDTLS ON BOOL "ON to build TLS and SFTP support using Mbed TLS and libssh2, OFF to build the Network module without those dependencies.")
 
 if(SFML_BUILD_WINDOW)
     # add an option for choosing the OpenGL implementation
