@@ -88,8 +88,8 @@ TEST_CASE("[Graphics] sf::Text", runDisplayTests())
             CHECK(text.findCharacterPos(0) == sf::Vector2f());
             CHECK_FALSE(text.getShapedGlyphs().empty());
             CHECK(text.getClusterGrouping() == sf::Text::ClusterGrouping::Character);
-            CHECK_THAT(text.getLocalBounds(), equalsApprox(sf::FloatRect({1, 7}, {292, 22}), 1.f));
-            CHECK_THAT(text.getGlobalBounds(), equalsApprox(sf::FloatRect({1, 7}, {292, 22}), 1.f));
+            CHECK_THAT(text.getLocalBounds(), equalsApprox(sf::FloatRect({0, 7}, {287, 22}), 1.f));
+            CHECK_THAT(text.getGlobalBounds(), equalsApprox(sf::FloatRect({0, 7}, {287, 22}), 1.f));
         }
     }
 
@@ -195,38 +195,38 @@ TEST_CASE("[Graphics] sf::Text", runDisplayTests())
     {
         sf::Text text(font, "Test", 18);
         text.setPosition({100, 200});
-        CHECK_THAT(text.getLocalBounds(), equalsApprox(sf::FloatRect({1, 5}, {32, 13}), 1.f));
-        CHECK_THAT(text.getGlobalBounds(), equalsApprox(sf::FloatRect({101, 205}, {32, 13}), 1.f));
+        CHECK_THAT(text.getLocalBounds(), equalsApprox(sf::FloatRect({0, 5}, {34, 13}), 1.f));
+        CHECK_THAT(text.getGlobalBounds(), equalsApprox(sf::FloatRect({100, 205}, {34, 13}), 1.f));
 
         SECTION("Add underline")
         {
             text.setStyle(sf::Text::Underlined);
-            CHECK_THAT(text.getLocalBounds(), equalsApprox(sf::FloatRect({1, 5}, {32, 13}), 1.f));
-            CHECK_THAT(text.getGlobalBounds(), equalsApprox(sf::FloatRect({101, 205}, {32, 13}), 1.f));
+            CHECK_THAT(text.getLocalBounds(), equalsApprox(sf::FloatRect({0, 5}, {34, 13}), 1.f));
+            CHECK_THAT(text.getGlobalBounds(), equalsApprox(sf::FloatRect({100, 205}, {34, 13}), 1.f));
         }
 
         SECTION("Add strikethrough")
         {
             text.setStyle(sf::Text::StrikeThrough);
-            CHECK_THAT(text.getLocalBounds(), equalsApprox(sf::FloatRect({1, 5}, {32, 13}), 1.f));
-            CHECK_THAT(text.getGlobalBounds(), equalsApprox(sf::FloatRect({101, 205}, {32, 13}), 1.f));
+            CHECK_THAT(text.getLocalBounds(), equalsApprox(sf::FloatRect({0, 5}, {34, 13}), 1.f));
+            CHECK_THAT(text.getGlobalBounds(), equalsApprox(sf::FloatRect({100, 205}, {34, 13}), 1.f));
         }
 
         SECTION("Change rotation")
         {
             text.setRotation(sf::degrees(180));
-            CHECK_THAT(text.getLocalBounds(), equalsApprox(sf::FloatRect({1, 5}, {32, 13}), 1.f));
-            CHECK_THAT(text.getGlobalBounds(), equalsApprox((sf::FloatRect({67, 182}, {32, 13})), 1.f));
+            CHECK_THAT(text.getLocalBounds(), equalsApprox(sf::FloatRect({0, 5}, {34, 13}), 1.f));
+            CHECK_THAT(text.getGlobalBounds(), equalsApprox((sf::FloatRect({66, 182}, {34, 13})), 1.f));
         }
 
         SECTION("Change alignment")
         {
             text.setLineAlignment(sf::Text::LineAlignment::Center);
-            CHECK_THAT(text.getLocalBounds(), equalsApprox(sf::FloatRect({-15, 5}, {32, 13}), 1.f));
-            CHECK_THAT(text.getGlobalBounds(), equalsApprox(sf::FloatRect({85, 205}, {32, 13}), 1.f));
+            CHECK_THAT(text.getLocalBounds(), equalsApprox(sf::FloatRect({-17, 5}, {34, 13}), 1.f));
+            CHECK_THAT(text.getGlobalBounds(), equalsApprox(sf::FloatRect({83, 205}, {34, 13}), 1.f));
             text.setLineAlignment(sf::Text::LineAlignment::Right);
-            CHECK_THAT(text.getLocalBounds(), equalsApprox(sf::FloatRect({-31, 5}, {32, 13}), 1.f));
-            CHECK_THAT(text.getGlobalBounds(), equalsApprox(sf::FloatRect({69, 205}, {32, 13}), 1.f));
+            CHECK_THAT(text.getLocalBounds(), equalsApprox(sf::FloatRect({-34, 5}, {34, 13}), 1.f));
+            CHECK_THAT(text.getGlobalBounds(), equalsApprox(sf::FloatRect({66, 205}, {34, 13}), 1.f));
         }
     }
 }
