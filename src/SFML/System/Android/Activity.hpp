@@ -22,8 +22,7 @@
 //
 ////////////////////////////////////////////////////////////
 
-#ifndef SFML_ACTIVITY_HPP
-#define SFML_ACTIVITY_HPP
+#pragma once
 
 ////////////////////////////////////////////////////////////
 // Headers
@@ -51,9 +50,7 @@ private:
     std::string m_message;
 };
 
-namespace sf
-{
-namespace priv
+namespace sf::priv
 {
 struct ActivityStates
 {
@@ -99,8 +96,4 @@ SFML_SYSTEM_API void resetActivity(ActivityStates* initializedStates);
 
 SFML_SYSTEM_API ActivityStates& getActivity();
 
-} // namespace priv
-} // namespace sf
-
-
-#endif // SFML_ACTIVITY_HPP
+} // namespace sf::priv

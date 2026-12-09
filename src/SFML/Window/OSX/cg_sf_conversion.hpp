@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2022 Marco Antognini (antognini.marco@gmail.com),
+// Copyright (C) 2007-2023 Marco Antognini (antognini.marco@gmail.com),
 //                         Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
@@ -23,8 +23,7 @@
 //
 ////////////////////////////////////////////////////////////
 
-#ifndef SFML_CG_SF_CONVERSION_HPP
-#define SFML_CG_SF_CONVERSION_HPP
+#pragma once
 
 ////////////////////////////////////////////////////////////
 // Headers
@@ -33,9 +32,7 @@
 
 #include <ApplicationServices/ApplicationServices.h>
 
-namespace sf
-{
-namespace priv
+namespace sf::priv
 {
 ////////////////////////////////////////////////////////////
 /// \brief Get bpp of a video mode for OS 10.6 or later
@@ -67,7 +64,4 @@ VideoMode convertCGModeToSFMode(CGDisplayModeRef cgmode);
 ////////////////////////////////////////////////////////////
 CGDisplayModeRef convertSFModeToCGMode(VideoMode sfmode);
 
-} // namespace priv
-} // namespace sf
-
-#endif
+} // namespace sf::priv

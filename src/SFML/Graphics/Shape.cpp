@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2022 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -48,10 +48,6 @@ sf::Vector2f computeNormal(const sf::Vector2f& p1, const sf::Vector2f& p2)
 
 namespace sf
 {
-////////////////////////////////////////////////////////////
-Shape::~Shape() = default;
-
-
 ////////////////////////////////////////////////////////////
 void Shape::setTexture(const Texture* texture, bool resetRect)
 {
@@ -149,18 +145,7 @@ FloatRect Shape::getGlobalBounds() const
 
 
 ////////////////////////////////////////////////////////////
-Shape::Shape() :
-m_texture(nullptr),
-m_textureRect(),
-m_fillColor(255, 255, 255),
-m_outlineColor(255, 255, 255),
-m_outlineThickness(0),
-m_vertices(TriangleFan),
-m_outlineVertices(TriangleStrip),
-m_insideBounds(),
-m_bounds()
-{
-}
+Shape::Shape() = default;
 
 
 ////////////////////////////////////////////////////////////

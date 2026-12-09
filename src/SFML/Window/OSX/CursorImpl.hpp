@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2022 Marco Antognini (antognini.marco@gmail.com),
+// Copyright (C) 2007-2023 Marco Antognini (antognini.marco@gmail.com),
 //                         Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
@@ -23,8 +23,7 @@
 //
 ////////////////////////////////////////////////////////////
 
-#ifndef SFML_CURSORIMPLOSX_HPP
-#define SFML_CURSORIMPLOSX_HPP
+#pragma once
 
 ////////////////////////////////////////////////////////////
 // Headers
@@ -46,10 +45,7 @@ using NSCursorRef = void*;
 
 #endif
 
-namespace sf
-{
-
-namespace priv
+namespace sf::priv
 {
 ////////////////////////////////////////////////////////////
 /// \brief Mac OS X implementation of Cursor
@@ -108,11 +104,7 @@ private:
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
-    NSCursorRef m_cursor; ///< System cursor handle
+    NSCursorRef m_cursor{}; ///< System cursor handle
 };
 
-} // namespace priv
-
-} // namespace sf
-
-#endif // SFML_CURSORIMPLOSX_HPP
+} // namespace sf::priv

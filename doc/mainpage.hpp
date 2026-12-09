@@ -18,7 +18,7 @@
 /// int main()
 /// {
 ///     // Create the main window
-///     sf::RenderWindow window(sf::VideoMode(800, 600), "SFML window");
+///     sf::RenderWindow window(sf::VideoMode({800, 600}), "SFML window");
 ///
 ///     // Load a sprite to display
 ///     sf::Texture texture;
@@ -63,8 +63,6 @@
 ///         // Update the window
 ///         window.display();
 ///     }
-///
-///     return EXIT_SUCCESS;
 /// }
 /// \endcode
 ////////////////////////////////////////////////////////////

@@ -23,7 +23,7 @@
 int main(int, char const**)
 {
     // Create the main window
-    sf::RenderWindow window(sf::VideoMode(800, 600), "SFML window");
+    sf::RenderWindow window(sf::VideoMode({800, 600}), "SFML window");
 
     // Set the Icon
     sf::Image icon;
@@ -91,6 +91,4 @@ int main(int, char const**)
         // Update the window
         window.display();
     }
-
-    return EXIT_SUCCESS;
 }

@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2022 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -22,8 +22,7 @@
 //
 ////////////////////////////////////////////////////////////
 
-#ifndef SFML_RENDERTEXTUREIMPLFBO_HPP
-#define SFML_RENDERTEXTUREIMPLFBO_HPP
+#pragma once
 
 ////////////////////////////////////////////////////////////
 // Headers
@@ -139,19 +138,16 @@ private:
     ////////////////////////////////////////////////////////////
     std::unordered_map<std::uint64_t, unsigned int> m_frameBuffers; //!< OpenGL frame buffer objects per context
     std::unordered_map<std::uint64_t, unsigned int> m_multisampleFrameBuffers; //!< Optional per-context OpenGL frame buffer objects with multisample attachments
-    unsigned int             m_depthStencilBuffer; //!< Optional depth/stencil buffer attached to the frame buffer
-    unsigned int             m_colorBuffer;        //!< Optional multisample color buffer attached to the frame buffer
-    Vector2u                 m_size;               //!< Width and height of the attachments
-    std::unique_ptr<Context> m_context;            //!< Backup OpenGL context, used when none already exist
-    unsigned int             m_textureId;          //!< The ID of the texture to attach to the FBO
-    bool                     m_multisample;        //!< Whether we have to create a multisample frame buffer as well
-    bool                     m_stencil;            //!< Whether we have stencil attachment
-    bool                     m_sRgb;               //!< Whether we need to encode drawn pixels into sRGB color space
+    unsigned int             m_depthStencilBuffer{}; //!< Optional depth/stencil buffer attached to the frame buffer
+    unsigned int             m_colorBuffer{};        //!< Optional multisample color buffer attached to the frame buffer
+    Vector2u                 m_size;                 //!< Width and height of the attachments
+    std::unique_ptr<Context> m_context;              //!< Backup OpenGL context, used when none already exist
+    unsigned int             m_textureId{};          //!< The ID of the texture to attach to the FBO
+    bool                     m_multisample{};        //!< Whether we have to create a multisample frame buffer as well
+    bool                     m_stencil{};            //!< Whether we have stencil attachment
+    bool                     m_sRgb{};               //!< Whether we need to encode drawn pixels into sRGB color space
 };
 
 } // namespace priv
 
 } // namespace sf
-
-
-#endif // SFML_RENDERTEXTUREIMPLFBO_HPP

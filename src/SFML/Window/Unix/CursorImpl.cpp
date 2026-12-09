@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2022 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -36,15 +36,12 @@
 #include <cstdlib>
 #include <vector>
 
-namespace sf
-{
-namespace priv
+namespace sf::priv
 {
 
 ////////////////////////////////////////////////////////////
-CursorImpl::CursorImpl() : m_display(openDisplay()), m_cursor(None)
+CursorImpl::CursorImpl() : m_display(openDisplay())
 {
-    // That's it.
 }
 
 
@@ -141,7 +138,8 @@ bool CursorImpl::loadFromPixelsMonochrome(const std::uint8_t* pixels, Vector2u s
                                               size.y);
 
     // Define the foreground color as white and the background as black.
-    XColor fg, bg;
+    XColor fg;
+    XColor bg;
     fg.red   = 0xFFFF;
     fg.blue  = 0xFFFF;
     fg.green = 0xFFFF;
@@ -176,7 +174,7 @@ bool CursorImpl::loadFromSystem(Cursor::Type type)
         case Cursor::Arrow:           shape = XC_arrow;               break;
         case Cursor::Wait:            shape = XC_watch;               break;
         case Cursor::Text:            shape = XC_xterm;               break;
-        case Cursor::Hand:            shape = XC_hand1;               break;
+        case Cursor::Hand:            shape = XC_hand2;               break;
         case Cursor::SizeHorizontal:  shape = XC_sb_h_double_arrow;   break;
         case Cursor::SizeVertical:    shape = XC_sb_v_double_arrow;   break;
         case Cursor::SizeLeft:        shape = XC_left_side;           break;
@@ -217,6 +215,4 @@ void CursorImpl::release()
 }
 
 
-} // namespace priv
-
-} // namespace sf
+} // namespace sf::priv

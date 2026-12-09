@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2022 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -119,41 +119,14 @@ TextLayoutStats getTextLayoutStats(uint32_t        style,
 namespace sf
 {
 ////////////////////////////////////////////////////////////
-Text::Text() :
-m_string(),
-m_font(nullptr),
-m_characterSize(30),
-m_letterSpacingFactor(1.f),
-m_lineSpacingFactor(1.f),
-m_style(Regular),
-m_fillColor(255, 255, 255),
-m_outlineColor(0, 0, 0),
-m_outlineThickness(0),
-m_vertices(Triangles),
-m_outlineVertices(Triangles),
-m_bounds(),
-m_geometryNeedUpdate(false),
-m_fontTextureId(0)
-{
-}
+Text::Text() = default;
 
 
 ////////////////////////////////////////////////////////////
 Text::Text(const String& string, const Font& font, unsigned int characterSize) :
 m_string(string),
 m_font(&font),
-m_characterSize(characterSize),
-m_letterSpacingFactor(1.f),
-m_lineSpacingFactor(1.f),
-m_style(Regular),
-m_fillColor(255, 255, 255),
-m_outlineColor(0, 0, 0),
-m_outlineThickness(0),
-m_vertices(Triangles),
-m_outlineVertices(Triangles),
-m_bounds(),
-m_geometryNeedUpdate(true),
-m_fontTextureId(0)
+m_characterSize(characterSize)
 {
 }
 

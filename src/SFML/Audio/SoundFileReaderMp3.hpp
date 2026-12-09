@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2022 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -22,8 +22,7 @@
 //
 ////////////////////////////////////////////////////////////
 
-#ifndef SFML_SOUNDFILEREADERMP3_HPP
-#define SFML_SOUNDFILEREADERMP3_HPP
+#pragma once
 
 ////////////////////////////////////////////////////////////
 // Headers
@@ -52,9 +51,7 @@
 #include <vector>
 
 
-namespace sf
-{
-namespace priv
+namespace sf::priv
 {
 ////////////////////////////////////////////////////////////
 /// \brief Implementation of sound file reader that handles MP3 files
@@ -73,7 +70,6 @@ public:
     ////////////////////////////////////////////////////////////
     [[nodiscard]] static bool check(InputStream& stream);
 
-public:
     ////////////////////////////////////////////////////////////
     /// \brief Default constructor
     ///
@@ -127,15 +123,10 @@ private:
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
-    mp3dec_io_t   m_io;
-    mp3dec_ex_t   m_decoder;
-    std::uint64_t m_numSamples; // Decompressed audio storage size
-    std::uint64_t m_position;   // Position in decompressed audio buffer
+    mp3dec_io_t   m_io{};
+    mp3dec_ex_t   m_decoder{};
+    std::uint64_t m_numSamples{}; // Decompressed audio storage size
+    std::uint64_t m_position{};   // Position in decompressed audio buffer
 };
 
-} // namespace priv
-
-} // namespace sf
-
-
-#endif // SFML_SOUNDFILEREADERMP3_HPP
+} // namespace sf::priv

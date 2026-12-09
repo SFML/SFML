@@ -22,8 +22,7 @@
 //
 ////////////////////////////////////////////////////////////
 
-#ifndef SFML_RESOURCESTREAM_HPP
-#define SFML_RESOURCESTREAM_HPP
+#pragma once
 
 ////////////////////////////////////////////////////////////
 // Headers
@@ -38,9 +37,7 @@
 #include <string>
 
 
-namespace sf
-{
-namespace priv
+namespace sf::priv
 {
 ////////////////////////////////////////////////////////////
 /// \brief Read from Android asset files
@@ -107,9 +104,4 @@ private:
     AAsset* m_file; ///< The asset file to read
 };
 
-} // namespace priv
-
-} // namespace sf
-
-
-#endif // SFML_RESOURCESTREAM_HPP
+} // namespace sf::priv

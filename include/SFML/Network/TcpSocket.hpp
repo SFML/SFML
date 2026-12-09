@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2022 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -22,8 +22,7 @@
 //
 ////////////////////////////////////////////////////////////
 
-#ifndef SFML_TCPSOCKET_HPP
-#define SFML_TCPSOCKET_HPP
+#pragma once
 
 ////////////////////////////////////////////////////////////
 // Headers
@@ -219,11 +218,9 @@ private:
     ////////////////////////////////////////////////////////////
     struct PendingPacket
     {
-        PendingPacket();
-
-        std::uint32_t     Size;         //!< Data of packet size
-        std::size_t       SizeReceived; //!< Number of size bytes received so far
-        std::vector<char> Data;         //!< Data of the packet
+        std::uint32_t     Size{};         //!< Data of packet size
+        std::size_t       SizeReceived{}; //!< Number of size bytes received so far
+        std::vector<char> Data;           //!< Data of the packet
     };
 
     ////////////////////////////////////////////////////////////
@@ -234,9 +231,6 @@ private:
 };
 
 } // namespace sf
-
-
-#endif // SFML_TCPSOCKET_HPP
 
 
 ////////////////////////////////////////////////////////////

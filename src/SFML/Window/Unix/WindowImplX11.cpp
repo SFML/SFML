@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2022 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -34,6 +34,7 @@
 #include <SFML/Window/Unix/ClipboardImpl.hpp>
 #include <SFML/Window/Unix/Display.hpp>
 #include <SFML/Window/Unix/InputImpl.hpp>
+#include <SFML/Window/Unix/KeyboardImpl.hpp>
 #include <SFML/Window/Unix/WindowImplX11.hpp>
 
 #include <X11/Xlibint.h>
@@ -91,6 +92,7 @@ constexpr unsigned long eventMask = FocusChangeMask | ButtonPressMask | ButtonRe
 constexpr unsigned int maxTrialsCount = 5;
 
 // Filter the events received by windows (only allow those matching a specific window)
+// NOLINTNEXTLINE(readability-non-const-parameter)
 Bool checkEvent(::Display*, XEvent* event, XPointer userData)
 {
     // Just check if the event matches the window
@@ -286,7 +288,8 @@ bool ewmhSupported()
 // Get the parent window.
 ::Window getParentWindow(::Display* disp, ::Window win)
 {
-    ::Window     root, parent;
+    ::Window     root;
+    ::Window     parent;
     ::Window*    children = nullptr;
     unsigned int numChildren;
 
@@ -348,155 +351,18 @@ bool isWMAbsolutePositionGood()
     if (!ewmhSupported())
         return false;
 
-    for (const sf::String& name : wmAbsPosGood)
-    {
-        if (name == windowManagerName)
-            return true;
-    }
-
-    return false;
-}
-
-sf::Keyboard::Key keysymToSF(KeySym symbol)
-{
-    // clang-format off
-    switch (symbol)
-    {
-        case XK_Shift_L:      return sf::Keyboard::LShift;
-        case XK_Shift_R:      return sf::Keyboard::RShift;
-        case XK_Control_L:    return sf::Keyboard::LControl;
-        case XK_Control_R:    return sf::Keyboard::RControl;
-        case XK_Alt_L:        return sf::Keyboard::LAlt;
-        case XK_Alt_R:        return sf::Keyboard::RAlt;
-        case XK_Super_L:      return sf::Keyboard::LSystem;
-        case XK_Super_R:      return sf::Keyboard::RSystem;
-        case XK_Menu:         return sf::Keyboard::Menu;
-        case XK_Escape:       return sf::Keyboard::Escape;
-        case XK_semicolon:    return sf::Keyboard::Semicolon;
-        case XK_slash:        return sf::Keyboard::Slash;
-        case XK_equal:        return sf::Keyboard::Equal;
-        case XK_minus:        return sf::Keyboard::Hyphen;
-        case XK_bracketleft:  return sf::Keyboard::LBracket;
-        case XK_bracketright: return sf::Keyboard::RBracket;
-        case XK_comma:        return sf::Keyboard::Comma;
-        case XK_period:       return sf::Keyboard::Period;
-        case XK_apostrophe:   return sf::Keyboard::Quote;
-        case XK_backslash:    return sf::Keyboard::Backslash;
-        case XK_grave:        return sf::Keyboard::Tilde;
-        case XK_space:        return sf::Keyboard::Space;
-        case XK_Return:       return sf::Keyboard::Enter;
-        case XK_KP_Enter:     return sf::Keyboard::Enter;
-        case XK_BackSpace:    return sf::Keyboard::Backspace;
-        case XK_Tab:          return sf::Keyboard::Tab;
-        case XK_Prior:        return sf::Keyboard::PageUp;
-        case XK_Next:         return sf::Keyboard::PageDown;
-        case XK_End:          return sf::Keyboard::End;
-        case XK_Home:         return sf::Keyboard::Home;
-        case XK_Insert:       return sf::Keyboard::Insert;
-        case XK_Delete:       return sf::Keyboard::Delete;
-        case XK_KP_Add:       return sf::Keyboard::Add;
-        case XK_KP_Subtract:  return sf::Keyboard::Subtract;
-        case XK_KP_Multiply:  return sf::Keyboard::Multiply;
-        case XK_KP_Divide:    return sf::Keyboard::Divide;
-        case XK_Pause:        return sf::Keyboard::Pause;
-        case XK_F1:           return sf::Keyboard::F1;
-        case XK_F2:           return sf::Keyboard::F2;
-        case XK_F3:           return sf::Keyboard::F3;
-        case XK_F4:           return sf::Keyboard::F4;
-        case XK_F5:           return sf::Keyboard::F5;
-        case XK_F6:           return sf::Keyboard::F6;
-        case XK_F7:           return sf::Keyboard::F7;
-        case XK_F8:           return sf::Keyboard::F8;
-        case XK_F9:           return sf::Keyboard::F9;
-        case XK_F10:          return sf::Keyboard::F10;
-        case XK_F11:          return sf::Keyboard::F11;
-        case XK_F12:          return sf::Keyboard::F12;
-        case XK_F13:          return sf::Keyboard::F13;
-        case XK_F14:          return sf::Keyboard::F14;
-        case XK_F15:          return sf::Keyboard::F15;
-        case XK_Left:         return sf::Keyboard::Left;
-        case XK_Right:        return sf::Keyboard::Right;
-        case XK_Up:           return sf::Keyboard::Up;
-        case XK_Down:         return sf::Keyboard::Down;
-        case XK_KP_Insert:    return sf::Keyboard::Numpad0;
-        case XK_KP_End:       return sf::Keyboard::Numpad1;
-        case XK_KP_Down:      return sf::Keyboard::Numpad2;
-        case XK_KP_Page_Down: return sf::Keyboard::Numpad3;
-        case XK_KP_Left:      return sf::Keyboard::Numpad4;
-        case XK_KP_Begin:     return sf::Keyboard::Numpad5;
-        case XK_KP_Right:     return sf::Keyboard::Numpad6;
-        case XK_KP_Home:      return sf::Keyboard::Numpad7;
-        case XK_KP_Up:        return sf::Keyboard::Numpad8;
-        case XK_KP_Page_Up:   return sf::Keyboard::Numpad9;
-        case XK_a:            return sf::Keyboard::A;
-        case XK_b:            return sf::Keyboard::B;
-        case XK_c:            return sf::Keyboard::C;
-        case XK_d:            return sf::Keyboard::D;
-        case XK_e:            return sf::Keyboard::E;
-        case XK_f:            return sf::Keyboard::F;
-        case XK_g:            return sf::Keyboard::G;
-        case XK_h:            return sf::Keyboard::H;
-        case XK_i:            return sf::Keyboard::I;
-        case XK_j:            return sf::Keyboard::J;
-        case XK_k:            return sf::Keyboard::K;
-        case XK_l:            return sf::Keyboard::L;
-        case XK_m:            return sf::Keyboard::M;
-        case XK_n:            return sf::Keyboard::N;
-        case XK_o:            return sf::Keyboard::O;
-        case XK_p:            return sf::Keyboard::P;
-        case XK_q:            return sf::Keyboard::Q;
-        case XK_r:            return sf::Keyboard::R;
-        case XK_s:            return sf::Keyboard::S;
-        case XK_t:            return sf::Keyboard::T;
-        case XK_u:            return sf::Keyboard::U;
-        case XK_v:            return sf::Keyboard::V;
-        case XK_w:            return sf::Keyboard::W;
-        case XK_x:            return sf::Keyboard::X;
-        case XK_y:            return sf::Keyboard::Y;
-        case XK_z:            return sf::Keyboard::Z;
-        case XK_0:            return sf::Keyboard::Num0;
-        case XK_1:            return sf::Keyboard::Num1;
-        case XK_2:            return sf::Keyboard::Num2;
-        case XK_3:            return sf::Keyboard::Num3;
-        case XK_4:            return sf::Keyboard::Num4;
-        case XK_5:            return sf::Keyboard::Num5;
-        case XK_6:            return sf::Keyboard::Num6;
-        case XK_7:            return sf::Keyboard::Num7;
-        case XK_8:            return sf::Keyboard::Num8;
-        case XK_9:            return sf::Keyboard::Num9;
-    }
-    // clang-format on
-
-    return sf::Keyboard::Unknown;
+    return std::any_of(std::begin(wmAbsPosGood),
+                       std::end(wmAbsPosGood),
+                       [&](const sf::String& name) { return name == windowManagerName; });
 }
 } // namespace WindowsImplX11Impl
 } // namespace
 
 
-namespace sf
-{
-namespace priv
+namespace sf::priv
 {
 ////////////////////////////////////////////////////////////
-WindowImplX11::WindowImplX11(WindowHandle handle) :
-m_window(0),
-m_screen(0),
-m_inputMethod(nullptr),
-m_inputContext(nullptr),
-m_isExternal(true),
-m_oldVideoMode(0),
-m_oldRRCrtc(0),
-m_hiddenCursor(0),
-m_lastCursor(None),
-m_keyRepeat(true),
-m_previousSize(-1, -1),
-m_useSizeHints(false),
-m_fullscreen(false),
-m_cursorGrabbed(false),
-m_windowMapped(false),
-m_iconPixmap(0),
-m_iconMaskPixmap(0),
-m_lastInputTime(0)
+WindowImplX11::WindowImplX11(WindowHandle handle) : m_isExternal(true)
 {
     using namespace WindowsImplX11Impl;
 
@@ -530,24 +396,9 @@ m_lastInputTime(0)
 
 ////////////////////////////////////////////////////////////
 WindowImplX11::WindowImplX11(VideoMode mode, const String& title, unsigned long style, const ContextSettings& settings) :
-m_window(0),
-m_screen(0),
-m_inputMethod(nullptr),
-m_inputContext(nullptr),
 m_isExternal(false),
-m_oldVideoMode(0),
-m_oldRRCrtc(0),
-m_hiddenCursor(0),
-m_lastCursor(None),
-m_keyRepeat(true),
-m_previousSize(-1, -1),
-m_useSizeHints(false),
 m_fullscreen((style & Style::Fullscreen) != 0),
-m_cursorGrabbed(m_fullscreen),
-m_windowMapped(false),
-m_iconPixmap(0),
-m_iconMaskPixmap(0),
-m_lastInputTime(0)
+m_cursorGrabbed(m_fullscreen)
 {
     using namespace WindowsImplX11Impl;
 
@@ -632,9 +483,12 @@ m_lastInputTime(0)
     // change our window's decorations and functions according to the requested style)
     if (!m_fullscreen)
     {
-        Atom WMHintsAtom = getAtom("_MOTIF_WM_HINTS", false);
-        if (WMHintsAtom)
+        Atom wmHintsAtom = getAtom("_MOTIF_WM_HINTS", false);
+        if (wmHintsAtom)
         {
+            // NOLINTBEGIN(readability-identifier-naming)
+            // Disable naming check so these better match the contents of the Motif library
+            // https://sourceforge.net/p/motif/code/ci/master/tree/lib/Xm/MwmUtil.h
             constexpr unsigned long MWM_HINTS_FUNCTIONS   = 1 << 0;
             constexpr unsigned long MWM_HINTS_DECORATIONS = 1 << 1;
 
@@ -652,6 +506,7 @@ m_lastInputTime(0)
             constexpr unsigned long MWM_FUNC_MINIMIZE = 1 << 3;
             constexpr unsigned long MWM_FUNC_MAXIMIZE = 1 << 4;
             constexpr unsigned long MWM_FUNC_CLOSE    = 1 << 5;
+            // NOLINTEND(readability-identifier-naming)
 
             struct WMHints
             {
@@ -685,8 +540,8 @@ m_lastInputTime(0)
 
             XChangeProperty(m_display,
                             m_window,
-                            WMHintsAtom,
-                            WMHintsAtom,
+                            wmHintsAtom,
+                            wmHintsAtom,
                             32,
                             PropModeReplace,
                             reinterpret_cast<const unsigned char*>(&hints),
@@ -794,7 +649,7 @@ WindowImplX11::~WindowImplX11()
     closeDisplay(m_display);
 
     // Remove this window from the global list of windows (required for focus request)
-    std::scoped_lock lock(allWindowsMutex);
+    std::lock_guard lock(allWindowsMutex);
     allWindows.erase(std::find(allWindows.begin(), allWindows.end(), this));
 }
 
@@ -889,7 +744,8 @@ Vector2i WindowImplX11::getPosition() const
     // go using setPosition() and XMoveWindow(). To have the two match
     // as expected, we may have to subtract decorations and borders.
     ::Window child;
-    int      xAbsRelToRoot, yAbsRelToRoot;
+    int      xAbsRelToRoot;
+    int      yAbsRelToRoot;
 
     XTranslateCoordinates(m_display, m_window, DefaultRootWindow(m_display), 0, 0, &xAbsRelToRoot, &yAbsRelToRoot, &child);
 
@@ -902,7 +758,8 @@ Vector2i WindowImplX11::getPosition() const
     // CASE 2: most modern WMs support EWMH and can define _NET_FRAME_EXTENTS
     // with the exact frame size to subtract, so if present, we prefer it and
     // query it first. According to spec, this already includes any borders.
-    long xFrameExtent, yFrameExtent;
+    long xFrameExtent;
+    long yFrameExtent;
 
     if (getEWMHFrameExtents(m_display, m_window, xFrameExtent, yFrameExtent))
     {
@@ -935,8 +792,12 @@ Vector2i WindowImplX11::getPosition() const
 
     // Get final X/Y coordinates: take the relative position to
     // the root of the furthest ancestor window.
-    int          xRelToRoot, yRelToRoot;
-    unsigned int width, height, borderWidth, depth;
+    int          xRelToRoot;
+    int          yRelToRoot;
+    unsigned int width;
+    unsigned int height;
+    unsigned int borderWidth;
+    unsigned int depth;
 
     XGetGeometry(m_display, ancestor, &root, &xRelToRoot, &yRelToRoot, &width, &height, &borderWidth, &depth);
 
@@ -1248,7 +1109,7 @@ void WindowImplX11::requestFocus()
     bool sfmlWindowFocused = false;
 
     {
-        std::scoped_lock lock(allWindowsMutex);
+        std::lock_guard lock(allWindowsMutex);
         for (sf::priv::WindowImplX11* windowPtr : allWindows)
         {
             if (windowPtr->hasFocus())
@@ -1362,7 +1223,8 @@ void WindowImplX11::setVideoMode(const VideoMode& mode)
         return;
 
     // Check if the XRandR extension is present
-    int xRandRMajor, xRandRMinor;
+    int xRandRMajor;
+    int xRandRMinor;
     if (!checkXRandR(xRandRMajor, xRandRMinor))
     {
         // XRandR extension is not supported: we cannot use fullscreen mode
@@ -1457,7 +1319,8 @@ void WindowImplX11::resetVideoMode()
     {
         // Try to set old configuration
         // Check if the XRandR extension
-        int xRandRMajor, xRandRMinor;
+        int xRandRMajor;
+        int xRandRMinor;
         if (checkXRandR(xRandRMajor, xRandRMinor))
         {
             XRRScreenResources* res = XRRGetScreenResources(m_display, DefaultRootWindow(m_display));
@@ -1693,7 +1556,7 @@ void WindowImplX11::initialize()
     XFlush(m_display);
 
     // Add this window to the global list of windows (required for focus request)
-    std::scoped_lock lock(allWindowsMutex);
+    std::lock_guard lock(allWindowsMutex);
     allWindows.push_back(this);
 }
 
@@ -1892,27 +1755,16 @@ bool WindowImplX11::processEvent(XEvent& windowEvent)
         // Key down event
         case KeyPress:
         {
-            Keyboard::Key key = Keyboard::Unknown;
-
-            // Try each KeySym index (modifier group) until we get a match
-            for (int i = 0; i < 4; ++i)
-            {
-                // Get the SFML keyboard code from the keysym of the key that has been pressed
-                key = keysymToSF(XLookupKeysym(&windowEvent.xkey, i));
-
-                if (key != Keyboard::Unknown)
-                    break;
-            }
-
             // Fill the event parameters
             // TODO: if modifiers are wrong, use XGetModifierMapping to retrieve the actual modifiers mapping
             Event event;
-            event.type        = Event::KeyPressed;
-            event.key.code    = key;
-            event.key.alt     = windowEvent.xkey.state & Mod1Mask;
-            event.key.control = windowEvent.xkey.state & ControlMask;
-            event.key.shift   = windowEvent.xkey.state & ShiftMask;
-            event.key.system  = windowEvent.xkey.state & Mod4Mask;
+            event.type         = Event::KeyPressed;
+            event.key.code     = KeyboardImpl::getKeyFromEvent(windowEvent.xkey);
+            event.key.scancode = KeyboardImpl::getScancodeFromEvent(windowEvent.xkey);
+            event.key.alt      = windowEvent.xkey.state & Mod1Mask;
+            event.key.control  = windowEvent.xkey.state & ControlMask;
+            event.key.shift    = windowEvent.xkey.state & ShiftMask;
+            event.key.system   = windowEvent.xkey.state & Mod4Mask;
 
             const bool filtered = XFilterEvent(&windowEvent, None);
 
@@ -1998,26 +1850,15 @@ bool WindowImplX11::processEvent(XEvent& windowEvent)
         // Key up event
         case KeyRelease:
         {
-            Keyboard::Key key = Keyboard::Unknown;
-
-            // Try each KeySym index (modifier group) until we get a match
-            for (int i = 0; i < 4; ++i)
-            {
-                // Get the SFML keyboard code from the keysym of the key that has been released
-                key = keysymToSF(XLookupKeysym(&windowEvent.xkey, i));
-
-                if (key != Keyboard::Unknown)
-                    break;
-            }
-
             // Fill the event parameters
             Event event;
-            event.type        = Event::KeyReleased;
-            event.key.code    = key;
-            event.key.alt     = windowEvent.xkey.state & Mod1Mask;
-            event.key.control = windowEvent.xkey.state & ControlMask;
-            event.key.shift   = windowEvent.xkey.state & ShiftMask;
-            event.key.system  = windowEvent.xkey.state & Mod4Mask;
+            event.type         = Event::KeyReleased;
+            event.key.code     = KeyboardImpl::getKeyFromEvent(windowEvent.xkey);
+            event.key.scancode = KeyboardImpl::getScancodeFromEvent(windowEvent.xkey);
+            event.key.alt      = windowEvent.xkey.state & Mod1Mask;
+            event.key.control  = windowEvent.xkey.state & ControlMask;
+            event.key.shift    = windowEvent.xkey.state & ShiftMask;
+            event.key.system   = windowEvent.xkey.state & Mod4Mask;
             pushEvent(event);
 
             break;
@@ -2026,8 +1867,7 @@ bool WindowImplX11::processEvent(XEvent& windowEvent)
         // Mouse button pressed
         case ButtonPress:
         {
-            // XXX: Why button 8 and 9?
-            // Because 4 and 5 are the vertical wheel and 6 and 7 are horizontal wheel ;)
+            // Buttons 4 and 5 are the vertical wheel and 6 and 7 the horizontal wheel.
             unsigned int button = windowEvent.xbutton.button;
             if ((button == Button1) || (button == Button2) || (button == Button3) || (button == 8) || (button == 9))
             {
@@ -2144,6 +1984,15 @@ bool WindowImplX11::processEvent(XEvent& windowEvent)
             break;
         }
 
+        // Keyboard mapping changed
+        case MappingNotify:
+        {
+            if (windowEvent.xmapping.request == MappingKeyboard)
+                XRefreshKeyboardMapping(&windowEvent.xmapping);
+
+            break;
+        }
+
         // Window unmapped
         case UnmapNotify:
         {
@@ -2242,12 +2091,13 @@ Vector2i WindowImplX11::getPrimaryMonitorPosition()
     XRRScreenResources* res = XRRGetScreenResources(m_display, rootWindow);
     if (!res)
     {
-        err() << "Failed to get the current screen resources for.primary monitor position" << std::endl;
+        err() << "Failed to get the current screen resources for primary monitor position" << std::endl;
         return monitorPosition;
     }
 
     // Get xRandr version
-    int xRandRMajor, xRandRMinor;
+    int xRandRMajor;
+    int xRandRMinor;
     if (!checkXRandR(xRandRMajor, xRandRMinor))
         xRandRMajor = xRandRMinor = 0;
 
@@ -2263,7 +2113,7 @@ Vector2i WindowImplX11::getPrimaryMonitorPosition()
         if (outputInfo)
             XRRFreeOutputInfo(outputInfo);
 
-        err() << "Failed to get output info for.primary monitor position" << std::endl;
+        err() << "Failed to get output info for primary monitor position" << std::endl;
         return monitorPosition;
     }
 
@@ -2273,7 +2123,7 @@ Vector2i WindowImplX11::getPrimaryMonitorPosition()
     {
         XRRFreeScreenResources(res);
         XRRFreeOutputInfo(outputInfo);
-        err() << "Failed to get crtc info for.primary monitor position" << std::endl;
+        err() << "Failed to get crtc info for primary monitor position" << std::endl;
         return monitorPosition;
     }
 
@@ -2287,6 +2137,4 @@ Vector2i WindowImplX11::getPrimaryMonitorPosition()
     return monitorPosition;
 }
 
-} // namespace priv
-
-} // namespace sf
+} // namespace sf::priv

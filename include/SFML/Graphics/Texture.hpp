@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2022 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -22,8 +22,7 @@
 //
 ////////////////////////////////////////////////////////////
 
-#ifndef SFML_TEXTURE_HPP
-#define SFML_TEXTURE_HPP
+#pragma once
 
 ////////////////////////////////////////////////////////////
 // Headers
@@ -62,7 +61,6 @@ public:
         Pixels      //!< Texture coordinates in range [0 .. size]
     };
 
-public:
     ////////////////////////////////////////////////////////////
     /// \brief Default constructor
     ///
@@ -70,6 +68,12 @@ public:
     ///
     ////////////////////////////////////////////////////////////
     Texture();
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Destructor
+    ///
+    ////////////////////////////////////////////////////////////
+    ~Texture();
 
     ////////////////////////////////////////////////////////////
     /// \brief Copy constructor
@@ -80,10 +84,22 @@ public:
     Texture(const Texture& copy);
 
     ////////////////////////////////////////////////////////////
-    /// \brief Destructor
+    /// \brief Copy assignment operator
     ///
     ////////////////////////////////////////////////////////////
-    ~Texture();
+    Texture& operator=(const Texture&);
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Move constructor
+    ///
+    ////////////////////////////////////////////////////////////
+    Texture(Texture&&) noexcept;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Move assignment operator
+    ///
+    ////////////////////////////////////////////////////////////
+    Texture& operator=(Texture&&) noexcept;
 
     ////////////////////////////////////////////////////////////
     /// \brief Create the texture
@@ -505,22 +521,12 @@ public:
     [[nodiscard]] bool generateMipmap();
 
     ////////////////////////////////////////////////////////////
-    /// \brief Overload of assignment operator
-    ///
-    /// \param right Instance to assign
-    ///
-    /// \return Reference to self
-    ///
-    ////////////////////////////////////////////////////////////
-    Texture& operator=(const Texture& right);
-
-    ////////////////////////////////////////////////////////////
     /// \brief Swap the contents of this texture with those of another
     ///
     /// \param right Instance to swap with
     ///
     ////////////////////////////////////////////////////////////
-    void swap(Texture& right);
+    void swap(Texture& right) noexcept;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the underlying OpenGL handle of the texture.
@@ -611,22 +617,29 @@ private:
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
-    Vector2u      m_size;          //!< Public texture size
-    Vector2u      m_actualSize;    //!< Actual texture size (can be greater than public size because of padding)
-    unsigned int  m_texture;       //!< Internal texture identifier
-    bool          m_isSmooth;      //!< Status of the smooth filter
-    bool          m_sRgb;          //!< Should the texture source be converted from sRGB?
-    bool          m_isRepeated;    //!< Is the texture in repeat mode?
-    mutable bool  m_pixelsFlipped; //!< To work around the inconsistency in Y orientation
-    bool          m_fboAttachment; //!< Is this texture owned by a framebuffer object?
-    bool          m_hasMipmap;     //!< Has the mipmap been generated?
-    std::uint64_t m_cacheId;       //!< Unique number that identifies the texture to the render target's cache
+    Vector2u      m_size;            //!< Public texture size
+    Vector2u      m_actualSize;      //!< Actual texture size (can be greater than public size because of padding)
+    unsigned int  m_texture{};       //!< Internal texture identifier
+    bool          m_isSmooth{};      //!< Status of the smooth filter
+    bool          m_sRgb{};          //!< Should the texture source be converted from sRGB?
+    bool          m_isRepeated{};    //!< Is the texture in repeat mode?
+    mutable bool  m_pixelsFlipped{}; //!< To work around the inconsistency in Y orientation
+    bool          m_fboAttachment{}; //!< Is this texture owned by a framebuffer object?
+    bool          m_hasMipmap{};     //!< Has the mipmap been generated?
+    std::uint64_t m_cacheId;         //!< Unique number that identifies the texture to the render target's cache
 };
+
+////////////////////////////////////////////////////////////
+/// \brief Swap the contents of one texture with those of another
+///
+/// \param left First instance to swap
+/// \param right Second instance to swap
+///
+////////////////////////////////////////////////////////////
+void swap(Texture& left, Texture& right) noexcept;
 
 } // namespace sf
 
-
-#endif // SFML_TEXTURE_HPP
 
 ////////////////////////////////////////////////////////////
 /// \class sf::Texture
