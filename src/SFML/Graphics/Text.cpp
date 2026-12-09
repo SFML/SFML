@@ -1140,15 +1140,15 @@ void Text::ensureGeometryUpdate() const
     // We then use the record data to shift the necessary lines to the right/left as necessary
     struct LineRecord
     {
-        std::size_t    glyphsStart{};
-        std::size_t    glyphsCount{};
-        std::size_t    verticesStart{};
-        std::size_t    verticesCount{};
-        std::size_t    outlineVerticesStart{};
-        std::size_t    outlineVerticesCount{};
-        std::size_t    firstCodepointOffset = std::numeric_limits<std::size_t>::max();
-        hb_direction_t direction{};
-        float          lineWidth{};
+        std::size_t              glyphsStart{};
+        std::size_t              glyphsCount{};
+        std::size_t              verticesStart{};
+        std::size_t              verticesCount{};
+        std::size_t              outlineVerticesStart{};
+        std::size_t              outlineVerticesCount{};
+        std::size_t              firstCodepointOffset = std::numeric_limits<std::size_t>::max();
+        hb_direction_t           direction{};
+        float                    lineWidth{};
         std::optional<FloatRect> decorationBounds;
     };
 
