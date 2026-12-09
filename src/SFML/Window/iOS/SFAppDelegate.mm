@@ -43,6 +43,7 @@ std::vector<sf::Vector2i> touchPositions;
 
 @interface SFAppDelegate ()
 
+// NOLINTNEXTLINE(readability-identifier-naming)
 @property (nonatomic) CMMotionManager* motionManager;
 
 @end
@@ -179,7 +180,7 @@ std::vector<sf::Vector2i> touchPositions;
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wold-style-cast"
 
-    UIViewController* rootViewController = [((__bridge UIWindow*)(self.sfWindow->getSystemHandle())) rootViewController];
+    UIViewController* rootViewController = [((__bridge UIWindow*)(self.sfWindow->getNativeHandle())) rootViewController];
 
 #pragma GCC diagnostic pop
 
@@ -207,8 +208,8 @@ std::vector<sf::Vector2i> touchPositions;
 - (bool)needsToFlipFrameForOrientation:(UIDeviceOrientation)orientation
 {
     sf::Vector2u size = self.sfWindow->getSize();
-    return ((!UIDeviceOrientationIsLandscape(orientation) && size.x > size.y) ||
-            (UIDeviceOrientationIsLandscape(orientation) && size.y > size.x));
+    return (!UIDeviceOrientationIsLandscape(orientation) && size.x > size.y) ||
+           (UIDeviceOrientationIsLandscape(orientation) && size.y > size.x);
 }
 
 ////////////////////////////////////////////////////////////

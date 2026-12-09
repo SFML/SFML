@@ -30,6 +30,7 @@
 #include <SFML/Graphics/Export.hpp>
 
 #include <SFML/Graphics/Transform.hpp>
+
 #include <SFML/System/Angle.hpp>
 
 
@@ -46,13 +47,13 @@ public:
     /// \brief Default constructor
     ///
     ////////////////////////////////////////////////////////////
-    Transformable();
+    Transformable() = default;
 
     ////////////////////////////////////////////////////////////
     /// \brief Virtual destructor
     ///
     ////////////////////////////////////////////////////////////
-    virtual ~Transformable();
+    virtual ~Transformable() = default;
 
     ////////////////////////////////////////////////////////////
     /// \brief set the position of the object

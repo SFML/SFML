@@ -30,6 +30,9 @@
 #include <SFML/System/Export.hpp>
 
 #include <chrono>
+#include <ratio>
+
+#include <cassert>
 #include <cstdint>
 
 

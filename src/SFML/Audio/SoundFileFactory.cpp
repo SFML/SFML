@@ -33,6 +33,7 @@
 #include <SFML/Audio/SoundFileWriterFlac.hpp>
 #include <SFML/Audio/SoundFileWriterOgg.hpp>
 #include <SFML/Audio/SoundFileWriterWav.hpp>
+
 #include <SFML/System/Err.hpp>
 #include <SFML/System/FileInputStream.hpp>
 #include <SFML/System/MemoryInputStream.hpp>
@@ -63,10 +64,6 @@ void ensureDefaultReadersWritersRegistered()
 
 namespace sf
 {
-SoundFileFactory::ReaderFactoryArray SoundFileFactory::s_readers;
-SoundFileFactory::WriterFactoryArray SoundFileFactory::s_writers;
-
-
 ////////////////////////////////////////////////////////////
 std::unique_ptr<SoundFileReader> SoundFileFactory::createReaderFromFilename(const std::filesystem::path& filename)
 {

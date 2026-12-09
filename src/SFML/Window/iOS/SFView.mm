@@ -25,17 +25,20 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include <SFML/System/Utf.hpp>
 #include <SFML/Window/iOS/SFAppDelegate.hpp>
 #include <SFML/Window/iOS/SFView.hpp>
 
+#include <SFML/System/Utf.hpp>
+
 #include <QuartzCore/CAEAGLLayer.h>
+
 #include <cstring>
 
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 
 @interface SFView ()
 
+// NOLINTNEXTLINE(readability-identifier-naming)
 @property (nonatomic) NSMutableArray* touches;
 
 @end
@@ -190,7 +193,7 @@
         self.touches = [NSMutableArray array];
 
         // Configure the EAGL layer
-        CAEAGLLayer* eaglLayer       = static_cast<CAEAGLLayer*>(self.layer);
+        auto* eaglLayer              = static_cast<CAEAGLLayer*>(self.layer);
         eaglLayer.opaque             = YES;
         eaglLayer.drawableProperties = [NSDictionary
             dictionaryWithObjectsAndKeys:[NSNumber numberWithBool:FALSE],

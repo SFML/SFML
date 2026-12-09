@@ -41,11 +41,12 @@
 #include FT_OUTLINE_H
 #include FT_BITMAP_H
 #include FT_STROKER_H
+#include <ostream>
+#include <type_traits>
+
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
-#include <ostream>
-#include <type_traits>
 
 
 namespace
@@ -53,8 +54,8 @@ namespace
 // FreeType callbacks that operate on a sf::InputStream
 unsigned long read(FT_Stream rec, unsigned long offset, unsigned char* buffer, unsigned long count)
 {
-    auto  convertedOffset = static_cast<std::int64_t>(offset);
-    auto* stream          = static_cast<sf::InputStream*>(rec->descriptor.pointer);
+    const auto convertedOffset = static_cast<std::int64_t>(offset);
+    auto*      stream          = static_cast<sf::InputStream*>(rec->descriptor.pointer);
     if (stream->seek(convertedOffset) == convertedOffset)
     {
         if (count > 0)
@@ -70,7 +71,7 @@ void close(FT_Stream)
 {
 }
 
-// Helper to intepret memory as a specific type
+// Helper to interpret memory as a specific type
 template <typename T, typename U>
 inline T reinterpret(const U& input)
 {
@@ -91,60 +92,35 @@ std::uint64_t combine(float outlineThickness, bool bold, std::uint32_t index)
 namespace sf
 {
 ////////////////////////////////////////////////////////////
-class Font::FontHandles
+struct Font::FontHandles
 {
-private:
-    // Default constructible deleter functor
-    struct Deleter
+    FontHandles() = default;
+
+    ~FontHandles()
     {
-        void operator()(FT_Library theLibrary)
-        {
-            FT_Done_FreeType(theLibrary);
-        }
-        void operator()(FT_Face theFace)
-        {
-            FT_Done_Face(theFace);
-        }
-        void operator()(FT_Stroker theStroker)
-        {
-            FT_Stroker_Done(theStroker);
-        }
-    };
+        // All the function below are safe to call with null pointer arguments.
+        // The documentation of FreeType isn't clear on the matter, but the
+        // implementation does explicitly check for null.
 
-public:
-    std::unique_ptr<std::remove_pointer_t<FT_Library>, Deleter> library;   //< Pointer to the internal library interface
-    std::unique_ptr<FT_StreamRec>                               streamRec; //< Pointer to the stream rec instance
-    std::unique_ptr<std::remove_pointer_t<FT_Face>, Deleter>    face;      //< Pointer to the internal font face
-    std::unique_ptr<std::remove_pointer_t<FT_Stroker>, Deleter> stroker;   //< Pointer to the stroker
+        FT_Stroker_Done(stroker);
+        FT_Done_Face(face);
+        // `streamRec` doesn't need to be explicitly freed.
+        FT_Done_FreeType(library);
+    }
+
+    // clang-format off
+    FontHandles(const FontHandles&)            = delete;
+    FontHandles& operator=(const FontHandles&) = delete;
+
+    FontHandles(FontHandles&&)            = delete;
+    FontHandles& operator=(FontHandles&&) = delete;
+    // clang-format on
+
+    FT_Library   library{};   //< Pointer to the internal library interface
+    FT_StreamRec streamRec{}; //< Stream rec object describing an input stream
+    FT_Face      face{};      //< Pointer to the internal font face
+    FT_Stroker   stroker{};   //< Pointer to the stroker
 };
-
-
-////////////////////////////////////////////////////////////
-Font::Font() = default;
-
-
-////////////////////////////////////////////////////////////
-// NOLINTNEXTLINE(modernize-use-equals-default)
-Font::Font(const Font& copy) :
-m_fontHandles(copy.m_fontHandles),
-m_isSmooth(copy.m_isSmooth),
-m_info(copy.m_info),
-m_pages(copy.m_pages),
-m_pixelBuffer(copy.m_pixelBuffer)
-{
-}
-
-
-////////////////////////////////////////////////////////////
-Font::~Font() = default;
-
-
-////////////////////////////////////////////////////////////
-Font::Font(Font&&) noexcept = default;
-
-
-////////////////////////////////////////////////////////////
-Font& Font::operator=(Font&&) noexcept = default;
 
 
 ////////////////////////////////////////////////////////////
@@ -155,36 +131,32 @@ bool Font::loadFromFile(const std::filesystem::path& filename)
     // Cleanup the previous resources
     cleanup();
 
-    auto fontHandles = std::make_unique<FontHandles>();
+    auto fontHandles = std::make_shared<FontHandles>();
 
     // Initialize FreeType
     // Note: we initialize FreeType for every font instance in order to avoid having a single
     // global manager that would create a lot of issues regarding creation and destruction order.
-    FT_Library library;
-    if (FT_Init_FreeType(&library) != 0)
+    if (FT_Init_FreeType(&fontHandles->library) != 0)
     {
         err() << "Failed to load font (failed to initialize FreeType)\n" << formatDebugPathInfo(filename) << std::endl;
         return false;
     }
-    fontHandles->library.reset(library);
 
     // Load the new font face from the specified file
     FT_Face face;
-    if (FT_New_Face(library, filename.string().c_str(), 0, &face) != 0)
+    if (FT_New_Face(fontHandles->library, filename.string().c_str(), 0, &face) != 0)
     {
         err() << "Failed to load font (failed to create the font face)\n" << formatDebugPathInfo(filename) << std::endl;
         return false;
     }
-    fontHandles->face.reset(face);
+    fontHandles->face = face;
 
     // Load the stroker that will be used to outline the font
-    FT_Stroker stroker;
-    if (FT_Stroker_New(library, &stroker) != 0)
+    if (FT_Stroker_New(fontHandles->library, &fontHandles->stroker) != 0)
     {
         err() << "Failed to load font (failed to create the stroker)\n" << formatDebugPathInfo(filename) << std::endl;
         return false;
     }
-    fontHandles->stroker.reset(stroker);
 
     // Select the unicode character map
     if (FT_Select_Charmap(face, FT_ENCODING_UNICODE) != 0)
@@ -204,7 +176,7 @@ bool Font::loadFromFile(const std::filesystem::path& filename)
 
 #else
 
-    m_stream = std::make_unique<priv::ResourceStream>(filename);
+    m_stream = std::make_shared<priv::ResourceStream>(filename);
     return loadFromStream(*m_stream);
 
 #endif
@@ -217,36 +189,36 @@ bool Font::loadFromMemory(const void* data, std::size_t sizeInBytes)
     // Cleanup the previous resources
     cleanup();
 
-    auto fontHandles = std::make_unique<FontHandles>();
+    auto fontHandles = std::make_shared<FontHandles>();
 
     // Initialize FreeType
     // Note: we initialize FreeType for every font instance in order to avoid having a single
     // global manager that would create a lot of issues regarding creation and destruction order.
-    FT_Library library;
-    if (FT_Init_FreeType(&library) != 0)
+    if (FT_Init_FreeType(&fontHandles->library) != 0)
     {
         err() << "Failed to load font from memory (failed to initialize FreeType)" << std::endl;
         return false;
     }
-    fontHandles->library.reset(library);
 
     // Load the new font face from the specified file
     FT_Face face;
-    if (FT_New_Memory_Face(library, reinterpret_cast<const FT_Byte*>(data), static_cast<FT_Long>(sizeInBytes), 0, &face) != 0)
+    if (FT_New_Memory_Face(fontHandles->library,
+                           reinterpret_cast<const FT_Byte*>(data),
+                           static_cast<FT_Long>(sizeInBytes),
+                           0,
+                           &face) != 0)
     {
         err() << "Failed to load font from memory (failed to create the font face)" << std::endl;
         return false;
     }
-    fontHandles->face.reset(face);
+    fontHandles->face = face;
 
     // Load the stroker that will be used to outline the font
-    FT_Stroker stroker;
-    if (FT_Stroker_New(library, &stroker) != 0)
+    if (FT_Stroker_New(fontHandles->library, &fontHandles->stroker) != 0)
     {
         err() << "Failed to load font from memory (failed to create the stroker)" << std::endl;
         return false;
     }
-    fontHandles->stroker.reset(stroker);
 
     // Select the Unicode character map
     if (FT_Select_Charmap(face, FT_ENCODING_UNICODE) != 0)
@@ -271,18 +243,16 @@ bool Font::loadFromStream(InputStream& stream)
     // Cleanup the previous resources
     cleanup();
 
-    auto fontHandles = std::make_unique<FontHandles>();
+    auto fontHandles = std::make_shared<FontHandles>();
 
     // Initialize FreeType
     // Note: we initialize FreeType for every font instance in order to avoid having a single
     // global manager that would create a lot of issues regarding creation and destruction order.
-    FT_Library library;
-    if (FT_Init_FreeType(&library) != 0)
+    if (FT_Init_FreeType(&fontHandles->library) != 0)
     {
         err() << "Failed to load font from stream (failed to initialize FreeType)" << std::endl;
         return false;
     }
-    fontHandles->library.reset(library);
 
     // Make sure that the stream's reading position is at the beginning
     if (stream.seek(0) == -1)
@@ -292,37 +262,34 @@ bool Font::loadFromStream(InputStream& stream)
     }
 
     // Prepare a wrapper for our stream, that we'll pass to FreeType callbacks
-    fontHandles->streamRec                     = std::make_unique<FT_StreamRec>();
-    fontHandles->streamRec->base               = nullptr;
-    fontHandles->streamRec->size               = static_cast<unsigned long>(stream.getSize());
-    fontHandles->streamRec->pos                = 0;
-    fontHandles->streamRec->descriptor.pointer = &stream;
-    fontHandles->streamRec->read               = &read;
-    fontHandles->streamRec->close              = &close;
+    fontHandles->streamRec.base               = nullptr;
+    fontHandles->streamRec.size               = static_cast<unsigned long>(stream.getSize());
+    fontHandles->streamRec.pos                = 0;
+    fontHandles->streamRec.descriptor.pointer = &stream;
+    fontHandles->streamRec.read               = &read;
+    fontHandles->streamRec.close              = &close;
 
     // Setup the FreeType callbacks that will read our stream
     FT_Open_Args args;
     args.flags  = FT_OPEN_STREAM;
-    args.stream = fontHandles->streamRec.get();
+    args.stream = &fontHandles->streamRec;
     args.driver = nullptr;
 
     // Load the new font face from the specified stream
     FT_Face face;
-    if (FT_Open_Face(library, &args, 0, &face) != 0)
+    if (FT_Open_Face(fontHandles->library, &args, 0, &face) != 0)
     {
         err() << "Failed to load font from stream (failed to create the font face)" << std::endl;
         return false;
     }
-    fontHandles->face.reset(face);
+    fontHandles->face = face;
 
     // Load the stroker that will be used to outline the font
-    FT_Stroker stroker;
-    if (FT_Stroker_New(library, &stroker) != 0)
+    if (FT_Stroker_New(fontHandles->library, &fontHandles->stroker) != 0)
     {
         err() << "Failed to load font from stream (failed to create the stroker)" << std::endl;
         return false;
     }
-    fontHandles->stroker.reset(stroker);
 
     // Select the Unicode character map
     if (FT_Select_Charmap(face, FT_ENCODING_UNICODE) != 0)
@@ -355,12 +322,12 @@ const Glyph& Font::getGlyph(std::uint32_t codePoint, unsigned int characterSize,
     GlyphTable& glyphs = loadPage(characterSize).glyphs;
 
     // Build the key by combining the glyph index (based on code point), bold flag, and outline thickness
-    std::uint64_t key = combine(outlineThickness,
-                                bold,
-                                FT_Get_Char_Index(m_fontHandles ? m_fontHandles->face.get() : nullptr, codePoint));
+    const std::uint64_t key = combine(outlineThickness,
+                                      bold,
+                                      FT_Get_Char_Index(m_fontHandles ? m_fontHandles->face : nullptr, codePoint));
 
     // Search the glyph into the cache
-    if (auto it = glyphs.find(key); it != glyphs.end())
+    if (const auto it = glyphs.find(key); it != glyphs.end())
     {
         // Found: just return it
         return it->second;
@@ -368,7 +335,7 @@ const Glyph& Font::getGlyph(std::uint32_t codePoint, unsigned int characterSize,
     else
     {
         // Not found: we have to load it
-        Glyph glyph = loadGlyph(codePoint, characterSize, bold, outlineThickness);
+        const Glyph glyph = loadGlyph(codePoint, characterSize, bold, outlineThickness);
         return glyphs.emplace(key, glyph).first->second;
     }
 }
@@ -377,7 +344,7 @@ const Glyph& Font::getGlyph(std::uint32_t codePoint, unsigned int characterSize,
 ////////////////////////////////////////////////////////////
 bool Font::hasGlyph(std::uint32_t codePoint) const
 {
-    return FT_Get_Char_Index(m_fontHandles ? m_fontHandles->face.get() : nullptr, codePoint) != 0;
+    return FT_Get_Char_Index(m_fontHandles ? m_fontHandles->face : nullptr, codePoint) != 0;
 }
 
 
@@ -388,21 +355,20 @@ float Font::getKerning(std::uint32_t first, std::uint32_t second, unsigned int c
     if (first == 0 || second == 0)
         return 0.f;
 
-    auto* face = m_fontHandles ? m_fontHandles->face.get() : nullptr;
+    FT_Face face = m_fontHandles ? m_fontHandles->face : nullptr;
 
     if (face && setCurrentSize(characterSize))
     {
         // Convert the characters to indices
-        FT_UInt index1 = FT_Get_Char_Index(face, first);
-        FT_UInt index2 = FT_Get_Char_Index(face, second);
+        const FT_UInt index1 = FT_Get_Char_Index(face, first);
+        const FT_UInt index2 = FT_Get_Char_Index(face, second);
 
         // Retrieve position compensation deltas generated by FT_LOAD_FORCE_AUTOHINT flag
-        auto firstRsbDelta  = static_cast<float>(getGlyph(first, characterSize, bold).rsbDelta);
-        auto secondLsbDelta = static_cast<float>(getGlyph(second, characterSize, bold).lsbDelta);
+        const auto firstRsbDelta  = static_cast<float>(getGlyph(first, characterSize, bold).rsbDelta);
+        const auto secondLsbDelta = static_cast<float>(getGlyph(second, characterSize, bold).lsbDelta);
 
         // Get the kerning vector if present
-        FT_Vector kerning;
-        kerning.x = kerning.y = 0;
+        FT_Vector kerning{0, 0};
         if (FT_HAS_KERNING(face))
             FT_Get_Kerning(face, index1, index2, FT_KERNING_UNFITTED, &kerning);
 
@@ -426,7 +392,7 @@ float Font::getKerning(std::uint32_t first, std::uint32_t second, unsigned int c
 ////////////////////////////////////////////////////////////
 float Font::getLineSpacing(unsigned int characterSize) const
 {
-    auto* face = m_fontHandles ? m_fontHandles->face.get() : nullptr;
+    FT_Face face = m_fontHandles ? m_fontHandles->face : nullptr;
 
     if (face && setCurrentSize(characterSize))
     {
@@ -442,7 +408,7 @@ float Font::getLineSpacing(unsigned int characterSize) const
 ////////////////////////////////////////////////////////////
 float Font::getUnderlinePosition(unsigned int characterSize) const
 {
-    auto* face = m_fontHandles ? m_fontHandles->face.get() : nullptr;
+    FT_Face face = m_fontHandles ? m_fontHandles->face : nullptr;
 
     if (face && setCurrentSize(characterSize))
     {
@@ -463,7 +429,7 @@ float Font::getUnderlinePosition(unsigned int characterSize) const
 ////////////////////////////////////////////////////////////
 float Font::getUnderlineThickness(unsigned int characterSize) const
 {
-    auto* face = m_fontHandles ? m_fontHandles->face.get() : nullptr;
+    FT_Face face = m_fontHandles ? m_fontHandles->face : nullptr;
 
     if (face && setCurrentSize(characterSize))
     {
@@ -509,25 +475,6 @@ bool Font::isSmooth() const
 
 
 ////////////////////////////////////////////////////////////
-Font& Font::operator=(const Font& right)
-{
-    Font temp(right);
-
-    std::swap(m_fontHandles, temp.m_fontHandles);
-    std::swap(m_isSmooth, temp.m_isSmooth);
-    std::swap(m_info, temp.m_info);
-    std::swap(m_pages, temp.m_pages);
-    std::swap(m_pixelBuffer, temp.m_pixelBuffer);
-
-#ifdef SFML_SYSTEM_ANDROID
-    std::swap(m_stream, temp.m_stream);
-#endif
-
-    return *this;
-}
-
-
-////////////////////////////////////////////////////////////
 void Font::cleanup()
 {
     // Drop ownership of shared FreeType pointers
@@ -557,7 +504,7 @@ Glyph Font::loadGlyph(std::uint32_t codePoint, unsigned int characterSize, bool 
         return glyph;
 
     // Get our FT_Face
-    auto* face = m_fontHandles->face.get();
+    FT_Face face = m_fontHandles->face;
     if (!face)
         return glyph;
 
@@ -578,8 +525,8 @@ Glyph Font::loadGlyph(std::uint32_t codePoint, unsigned int characterSize, bool 
         return glyph;
 
     // Apply bold and outline (there is no fallback for outline) if necessary -- first technique using outline (highest quality)
-    FT_Pos weight  = 1 << 6;
-    bool   outline = (glyphDesc->format == FT_GLYPH_FORMAT_OUTLINE);
+    const FT_Pos weight  = 1 << 6;
+    const bool   outline = (glyphDesc->format == FT_GLYPH_FORMAT_OUTLINE);
     if (outline)
     {
         if (bold)
@@ -590,7 +537,7 @@ Glyph Font::loadGlyph(std::uint32_t codePoint, unsigned int characterSize, bool 
 
         if (outlineThickness != 0)
         {
-            auto* stroker = m_fontHandles->stroker.get();
+            FT_Stroker stroker = m_fontHandles->stroker;
 
             FT_Stroker_Set(stroker,
                            static_cast<FT_Fixed>(outlineThickness * static_cast<float>(1 << 6)),
@@ -612,7 +559,7 @@ Glyph Font::loadGlyph(std::uint32_t codePoint, unsigned int characterSize, bool 
     if (!outline)
     {
         if (bold)
-            FT_Bitmap_Embolden(m_fontHandles->library.get(), &bitmap, weight, weight);
+            FT_Bitmap_Embolden(m_fontHandles->library, &bitmap, weight, weight);
 
         if (outlineThickness != 0)
             err() << "Failed to outline glyph (no fallback available)" << std::endl;
@@ -681,7 +628,7 @@ Glyph Font::loadGlyph(std::uint32_t codePoint, unsigned int characterSize, bool 
                 for (unsigned int x = padding; x < width - padding; ++x)
                 {
                     // The color channels remain white, just fill the alpha channel
-                    std::size_t index            = x + y * width;
+                    const std::size_t index = x + y * width;
                     m_pixelBuffer[index * 4 + 3] = ((pixels[(x - padding) / 8]) & (1 << (7 - ((x - padding) % 8)))) ? 255 : 0;
                 }
                 pixels += bitmap.pitch;
@@ -695,7 +642,7 @@ Glyph Font::loadGlyph(std::uint32_t codePoint, unsigned int characterSize, bool 
                 for (unsigned int x = padding; x < width - padding; ++x)
                 {
                     // The color channels remain white, just fill the alpha channel
-                    std::size_t index            = x + y * width;
+                    const std::size_t index      = x + y * width;
                     m_pixelBuffer[index * 4 + 3] = pixels[x - padding];
                 }
                 pixels += bitmap.pitch;
@@ -703,10 +650,10 @@ Glyph Font::loadGlyph(std::uint32_t codePoint, unsigned int characterSize, bool 
         }
 
         // Write the pixels to the texture
-        unsigned int x = static_cast<unsigned int>(glyph.textureRect.left) - padding;
-        unsigned int y = static_cast<unsigned int>(glyph.textureRect.top) - padding;
-        unsigned int w = static_cast<unsigned int>(glyph.textureRect.width) + 2 * padding;
-        unsigned int h = static_cast<unsigned int>(glyph.textureRect.height) + 2 * padding;
+        const unsigned int x = static_cast<unsigned int>(glyph.textureRect.left) - padding;
+        const unsigned int y = static_cast<unsigned int>(glyph.textureRect.top) - padding;
+        const unsigned int w = static_cast<unsigned int>(glyph.textureRect.width) + 2 * padding;
+        const unsigned int h = static_cast<unsigned int>(glyph.textureRect.height) + 2 * padding;
         page.texture.update(m_pixelBuffer.data(), {w, h}, {x, y});
     }
 
@@ -726,7 +673,7 @@ IntRect Font::findGlyphRect(Page& page, const Vector2u& size) const
     float bestRatio = 0;
     for (auto it = page.rows.begin(); it != page.rows.end() && !row; ++it)
     {
-        float ratio = static_cast<float>(size.y) / static_cast<float>(it->height);
+        const float ratio = static_cast<float>(size.y) / static_cast<float>(it->height);
 
         // Ignore rows that are either too small or too high
         if ((ratio < 0.7f) || (ratio > 1.f))
@@ -748,11 +695,11 @@ IntRect Font::findGlyphRect(Page& page, const Vector2u& size) const
     // If we didn't find a matching row, create a new one (10% taller than the glyph)
     if (!row)
     {
-        unsigned int rowHeight = size.y + size.y / 10;
+        const unsigned int rowHeight = size.y + size.y / 10;
         while ((page.nextRow + rowHeight >= page.texture.getSize().y) || (size.x >= page.texture.getSize().x))
         {
             // Not enough space: resize the texture if possible
-            Vector2u textureSize = page.texture.getSize();
+            const Vector2u textureSize = page.texture.getSize();
             if ((textureSize.x * 2 <= Texture::getMaximumSize()) && (textureSize.y * 2 <= Texture::getMaximumSize()))
             {
                 // Make the texture 2 times bigger
@@ -760,7 +707,7 @@ IntRect Font::findGlyphRect(Page& page, const Vector2u& size) const
                 if (!newTexture.create(textureSize * 2u))
                 {
                     err() << "Failed to create new page texture" << std::endl;
-                    return IntRect({0, 0}, {2, 2});
+                    return {{0, 0}, {2, 2}};
                 }
 
                 newTexture.setSmooth(m_isSmooth);
@@ -772,7 +719,7 @@ IntRect Font::findGlyphRect(Page& page, const Vector2u& size) const
                 // Oops, we've reached the maximum texture size...
                 err() << "Failed to add a new character to the font: the maximum texture size has been reached"
                       << std::endl;
-                return IntRect({0, 0}, {2, 2});
+                return {{0, 0}, {2, 2}};
             }
         }
 
@@ -785,7 +732,7 @@ IntRect Font::findGlyphRect(Page& page, const Vector2u& size) const
     // Find the glyph's rectangle on the selected row
     IntRect rect(Rect<unsigned int>({row->width, row->top}, size));
 
-    // Update the row informations
+    // Update the row information
     row->width += size.x;
 
     return rect;
@@ -799,12 +746,12 @@ bool Font::setCurrentSize(unsigned int characterSize) const
     // only when necessary to avoid killing performances
 
     // m_fontHandles and m_fontHandles->face are checked to be non-null before calling this method
-    auto*     face        = m_fontHandles->face.get();
-    FT_UShort currentSize = face->size->metrics.x_ppem;
+    FT_Face         face        = m_fontHandles->face;
+    const FT_UShort currentSize = face->size->metrics.x_ppem;
 
     if (currentSize != characterSize)
     {
-        FT_Error result = FT_Set_Pixel_Sizes(face, 0, characterSize);
+        const FT_Error result = FT_Set_Pixel_Sizes(face, 0, characterSize);
 
         if (result == FT_Err_Invalid_Pixel_Size)
         {
@@ -839,12 +786,12 @@ Font::Page::Page(bool smooth)
 {
     // Make sure that the texture is initialized by default
     sf::Image image;
-    image.create({128, 128}, Color(255, 255, 255, 0));
+    image.create({128, 128}, Color::Transparent);
 
     // Reserve a 2x2 white square for texturing underlines
     for (unsigned int x = 0; x < 2; ++x)
         for (unsigned int y = 0; y < 2; ++y)
-            image.setPixel({x, y}, Color(255, 255, 255, 255));
+            image.setPixel({x, y}, Color::White);
 
     // Create the texture
     if (!texture.loadFromImage(image))

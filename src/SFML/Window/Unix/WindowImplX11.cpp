@@ -26,16 +26,18 @@
 // Headers
 ////////////////////////////////////////////////////////////
 
+#include <SFML/Window/InputImpl.hpp>
+#include <SFML/Window/Unix/ClipboardImpl.hpp>
+#include <SFML/Window/Unix/Display.hpp>
+#include <SFML/Window/Unix/KeyboardImpl.hpp>
+#include <SFML/Window/Unix/Utils.hpp>
+#include <SFML/Window/Unix/WindowImplX11.hpp>
+
 #include <SFML/System/Err.hpp>
 #include <SFML/System/Sleep.hpp>
 #include <SFML/System/String.hpp>
 #include <SFML/System/Time.hpp>
 #include <SFML/System/Utf.hpp>
-#include <SFML/Window/Unix/ClipboardImpl.hpp>
-#include <SFML/Window/Unix/Display.hpp>
-#include <SFML/Window/Unix/InputImpl.hpp>
-#include <SFML/Window/Unix/KeyboardImpl.hpp>
-#include <SFML/Window/Unix/WindowImplX11.hpp>
 
 #include <X11/Xlibint.h>
 #undef min // Defined by `Xlibint.h`, conflicts with standard headers
@@ -48,8 +50,6 @@
 
 #include <algorithm>
 #include <bitset>
-#include <cassert>
-#include <cstring>
 #include <fcntl.h>
 #include <filesystem>
 #include <libgen.h>
@@ -60,6 +60,9 @@
 #include <sys/types.h>
 #include <unistd.h>
 #include <vector>
+
+#include <cassert>
+#include <cstring>
 
 #ifdef SFML_OPENGL_ES
 #include <SFML/Window/EglContext.hpp>
@@ -75,7 +78,7 @@ using ContextType = sf::priv::GlxContext;
 namespace
 {
 // A nested named namespace is used here to allow unity builds of SFML.
-namespace WindowsImplX11Impl
+namespace WindowImplX11Impl
 {
 sf::priv::WindowImplX11*              fullscreenWindow = nullptr;
 std::vector<sf::priv::WindowImplX11*> allWindows;
@@ -91,14 +94,26 @@ constexpr unsigned long eventMask = FocusChangeMask | ButtonPressMask | ButtonRe
 
 constexpr unsigned int maxTrialsCount = 5;
 
-// Filter the events received by windows (only allow those matching a specific window)
+// Filter the events received by windows (only allow those matching a specific window or those needed for the IM to work)
 // NOLINTNEXTLINE(readability-non-const-parameter)
 Bool checkEvent(::Display*, XEvent* event, XPointer userData)
 {
-    // Just check if the event matches the window
-    // The input method sometimes sends ClientMessages with a different window ID,
-    // our event loop has to process them for the IM to work
-    return (event->xany.window == reinterpret_cast<::Window>(userData)) || (event->type == ClientMessage);
+    if (event->xany.window == reinterpret_cast<::Window>(userData))
+    {
+        // The event matches the current window so pick it up
+        return true;
+    }
+    if (event->type == ClientMessage)
+    {
+        // The input method sometimes sends ClientMessage with a different window ID.
+        // Our event loop has to process them for the IM to work.
+        // We assume ClientMessage events not having WM_PROTOCOLS message type are such events.
+        // ClientMessage events having WM_PROTOCOLS message type should be handled by their own window,
+        // so we ignore them here. They will eventually be picked up with the first condition.
+        static const Atom wmProtocols = sf::priv::getAtom("WM_PROTOCOLS");
+        return event->xclient.message_type != wmProtocols;
+    }
+    return false;
 }
 
 // Find the name of the current executable
@@ -106,7 +121,7 @@ std::filesystem::path findExecutableName()
 {
     // We use /proc/self/cmdline to get the command line
     // the user used to invoke this instance of the application
-    int file = ::open("/proc/self/cmdline", O_RDONLY | O_NONBLOCK);
+    const int file = ::open("/proc/self/cmdline", O_RDONLY | O_NONBLOCK);
 
     if (file < 0)
         return "sfml";
@@ -146,8 +161,8 @@ bool ewmhSupported()
 
     checked = true;
 
-    Atom netSupportingWmCheck = sf::priv::getAtom("_NET_SUPPORTING_WM_CHECK", true);
-    Atom netSupported         = sf::priv::getAtom("_NET_SUPPORTED", true);
+    const Atom netSupportingWmCheck = sf::priv::getAtom("_NET_SUPPORTING_WM_CHECK", true);
+    const Atom netSupported         = sf::priv::getAtom("_NET_SUPPORTED", true);
 
     if (!netSupportingWmCheck || !netSupported)
         return false;
@@ -184,7 +199,7 @@ bool ewmhSupported()
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wcast-align"
-    ::Window rootWindow = *reinterpret_cast<::Window*>(data);
+    const ::Window rootWindow = *reinterpret_cast<::Window*>(data);
 #pragma GCC diagnostic pop
 
     XFree(data);
@@ -219,7 +234,7 @@ bool ewmhSupported()
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wcast-align"
-    ::Window childWindow = *reinterpret_cast<::Window*>(data);
+    const ::Window childWindow = *reinterpret_cast<::Window*>(data);
 #pragma GCC diagnostic pop
 
     XFree(data);
@@ -241,7 +256,7 @@ bool ewmhSupported()
 
     // We try to get the name of the window manager
     // for window manager specific workarounds
-    Atom netWmName = sf::priv::getAtom("_NET_WM_NAME", true);
+    const Atom netWmName = sf::priv::getAtom("_NET_WM_NAME", true);
 
     if (!netWmName)
     {
@@ -308,7 +323,7 @@ bool getEWMHFrameExtents(::Display* disp, ::Window win, long& xFrameExtent, long
     if (!ewmhSupported())
         return false;
 
-    Atom frameExtents = sf::priv::getAtom("_NET_FRAME_EXTENTS", true);
+    const Atom frameExtents = sf::priv::getAtom("_NET_FRAME_EXTENTS", true);
 
     if (frameExtents == None)
         return false;
@@ -320,7 +335,18 @@ bool getEWMHFrameExtents(::Display* disp, ::Window win, long& xFrameExtent, long
     unsigned long  numBytesLeft;
     unsigned char* data = nullptr;
 
-    int result = XGetWindowProperty(disp, win, frameExtents, 0, 4, False, XA_CARDINAL, &actualType, &actualFormat, &numItems, &numBytesLeft, &data);
+    const int result = XGetWindowProperty(disp,
+                                          win,
+                                          frameExtents,
+                                          0,
+                                          4,
+                                          False,
+                                          XA_CARDINAL,
+                                          &actualType,
+                                          &actualFormat,
+                                          &numItems,
+                                          &numBytesLeft,
+                                          &data);
 
     if ((result == Success) && (actualType == XA_CARDINAL) && (actualFormat == 32) && (numItems == 4) &&
         (numBytesLeft == 0) && (data != nullptr))
@@ -355,16 +381,60 @@ bool isWMAbsolutePositionGood()
                        std::end(wmAbsPosGood),
                        [&](const sf::String& name) { return name == windowManagerName; });
 }
-} // namespace WindowsImplX11Impl
+} // namespace WindowImplX11Impl
 } // namespace
 
 
 namespace sf::priv
 {
 ////////////////////////////////////////////////////////////
+template <>
+struct XDeleter<XImage>
+{
+    void operator()(XImage* image) const
+    {
+        XDestroyImage(image);
+    }
+};
+
+
+////////////////////////////////////////////////////////////
+template <>
+struct XDeleter<XRRScreenResources>
+{
+    void operator()(XRRScreenResources* res) const
+    {
+        XRRFreeScreenResources(res);
+    }
+};
+
+
+////////////////////////////////////////////////////////////
+template <>
+struct XDeleter<XRROutputInfo>
+{
+    void operator()(XRROutputInfo* outputInfo) const
+    {
+        XRRFreeOutputInfo(outputInfo);
+    }
+};
+
+
+////////////////////////////////////////////////////////////
+template <>
+struct XDeleter<XRRCrtcInfo>
+{
+    void operator()(XRRCrtcInfo* crtcInfo) const
+    {
+        XRRFreeCrtcInfo(crtcInfo);
+    }
+};
+
+
+////////////////////////////////////////////////////////////
 WindowImplX11::WindowImplX11(WindowHandle handle) : m_isExternal(true)
 {
-    using namespace WindowsImplX11Impl;
+    using namespace WindowImplX11Impl;
 
     // Open a connection with the X server
     m_display = openDisplay();
@@ -400,7 +470,7 @@ m_isExternal(false),
 m_fullscreen((style & Style::Fullscreen) != 0),
 m_cursorGrabbed(m_fullscreen)
 {
-    using namespace WindowsImplX11Impl;
+    using namespace WindowImplX11Impl;
 
     // Open a connection with the X server
     m_display = openDisplay();
@@ -422,8 +492,8 @@ m_cursorGrabbed(m_fullscreen)
         windowPosition = displaySize - Vector2i(mode.size) / 2;
     }
 
-    unsigned int width  = mode.size.x;
-    unsigned int height = mode.size.y;
+    const unsigned int width  = mode.size.x;
+    const unsigned int height = mode.size.y;
 
     Visual* visual = nullptr;
     int     depth  = 0;
@@ -438,7 +508,7 @@ m_cursorGrabbed(m_fullscreen)
     else
     {
         // Choose the visual according to the context settings
-        XVisualInfo visualInfo = ContextType::selectBestVisual(m_display, mode.bitsPerPixel, settings);
+        const XVisualInfo visualInfo = ContextType::selectBestVisual(m_display, mode.bitsPerPixel, settings);
 
         visual = visualInfo.visual;
         depth  = visualInfo.depth;
@@ -473,17 +543,16 @@ m_cursorGrabbed(m_fullscreen)
     setProtocols();
 
     // Set the WM initial state to the normal state
-    XWMHints* xHints      = XAllocWMHints();
-    xHints->flags         = StateHint;
-    xHints->initial_state = NormalState;
-    XSetWMHints(m_display, m_window, xHints);
-    XFree(xHints);
+    XWMHints xHints{};
+    xHints.flags         = StateHint;
+    xHints.initial_state = NormalState;
+    XSetWMHints(m_display, m_window, &xHints);
 
     // If not in fullscreen, set the window's style (tell the window manager to
     // change our window's decorations and functions according to the requested style)
     if (!m_fullscreen)
     {
-        Atom wmHintsAtom = getAtom("_MOTIF_WM_HINTS", false);
+        const Atom wmHintsAtom = getAtom("_MOTIF_WM_HINTS", false);
         if (wmHintsAtom)
         {
             // NOLINTBEGIN(readability-identifier-naming)
@@ -552,19 +621,18 @@ m_cursorGrabbed(m_fullscreen)
     // This is a hack to force some windows managers to disable resizing
     if (!(style & Style::Resize))
     {
-        m_useSizeHints        = true;
-        XSizeHints* sizeHints = XAllocSizeHints();
-        sizeHints->flags      = PMinSize | PMaxSize | USPosition;
-        sizeHints->min_width = sizeHints->max_width = static_cast<int>(width);
-        sizeHints->min_height = sizeHints->max_height = static_cast<int>(height);
-        sizeHints->x                                  = windowPosition.x;
-        sizeHints->y                                  = windowPosition.y;
-        XSetWMNormalHints(m_display, m_window, sizeHints);
-        XFree(sizeHints);
+        m_useSizeHints = true;
+        XSizeHints sizeHints{};
+        sizeHints.flags     = PMinSize | PMaxSize | USPosition;
+        sizeHints.min_width = sizeHints.max_width = static_cast<int>(width);
+        sizeHints.min_height = sizeHints.max_height = static_cast<int>(height);
+        sizeHints.x                                 = windowPosition.x;
+        sizeHints.y                                 = windowPosition.y;
+        XSetWMNormalHints(m_display, m_window, &sizeHints);
     }
 
     // Set the window's WM class (this can be used by window managers)
-    XClassHint* hint = XAllocClassHint();
+    XClassHint hint{};
 
     // The instance name should be something unique to this invocation
     // of the application but is rarely if ever used these days.
@@ -572,7 +640,7 @@ m_cursorGrabbed(m_fullscreen)
     std::string       executableName = findExecutableName().string();
     std::vector<char> windowInstance(executableName.size() + 1, 0);
     std::copy(executableName.begin(), executableName.end(), windowInstance.begin());
-    hint->res_name = windowInstance.data();
+    hint.res_name = windowInstance.data();
 
     // The class name identifies a class of windows that
     // "are of the same type". We simply use the initial window name as
@@ -580,11 +648,9 @@ m_cursorGrabbed(m_fullscreen)
     std::string       ansiTitle = title.toAnsiString();
     std::vector<char> windowClass(ansiTitle.size() + 1, 0);
     std::copy(ansiTitle.begin(), ansiTitle.end(), windowClass.begin());
-    hint->res_class = windowClass.data();
+    hint.res_class = windowClass.data();
 
-    XSetClassHint(m_display, m_window, hint);
-
-    XFree(hint);
+    XSetClassHint(m_display, m_window, &hint);
 
     // Set the window's name
     setTitle(title);
@@ -597,12 +663,11 @@ m_cursorGrabbed(m_fullscreen)
     {
         // Disable hint for min and max size,
         // otherwise some windows managers will not remove window decorations
-        XSizeHints* sizeHints = XAllocSizeHints();
-        long        flags     = 0;
-        XGetWMNormalHints(m_display, m_window, sizeHints, &flags);
-        sizeHints->flags &= ~(PMinSize | PMaxSize);
-        XSetWMNormalHints(m_display, m_window, sizeHints);
-        XFree(sizeHints);
+        XSizeHints sizeHints{};
+        long       flags = 0;
+        XGetWMNormalHints(m_display, m_window, &sizeHints, &flags);
+        sizeHints.flags &= ~(PMinSize | PMaxSize);
+        XSetWMNormalHints(m_display, m_window, &sizeHints);
 
         setVideoMode(mode);
         switchToFullscreen();
@@ -613,7 +678,7 @@ m_cursorGrabbed(m_fullscreen)
 ////////////////////////////////////////////////////////////
 WindowImplX11::~WindowImplX11()
 {
-    using namespace WindowsImplX11Impl;
+    using namespace WindowImplX11Impl;
 
     // Cleanup graphical resources
     cleanup();
@@ -649,13 +714,13 @@ WindowImplX11::~WindowImplX11()
     closeDisplay(m_display);
 
     // Remove this window from the global list of windows (required for focus request)
-    std::lock_guard lock(allWindowsMutex);
+    const std::lock_guard lock(allWindowsMutex);
     allWindows.erase(std::find(allWindows.begin(), allWindows.end(), this));
 }
 
 
 ////////////////////////////////////////////////////////////
-WindowHandle WindowImplX11::getSystemHandle() const
+WindowHandle WindowImplX11::getNativeHandle() const
 {
     return m_window;
 }
@@ -664,7 +729,7 @@ WindowHandle WindowImplX11::getSystemHandle() const
 ////////////////////////////////////////////////////////////
 void WindowImplX11::processEvents()
 {
-    using namespace WindowsImplX11Impl;
+    using namespace WindowImplX11Impl;
 
     XEvent event;
 
@@ -735,7 +800,7 @@ void WindowImplX11::processEvents()
 ////////////////////////////////////////////////////////////
 Vector2i WindowImplX11::getPosition() const
 {
-    using namespace WindowsImplX11Impl;
+    using namespace WindowImplX11Impl;
 
     // Get absolute position of our window relative to root window. This
     // takes into account all information that X11 has, including X11
@@ -753,7 +818,7 @@ Vector2i WindowImplX11::getPosition() const
     // it to, even with decorations and such, which get shifted back.
     // In these rare cases, we can use the absolute value directly.
     if (isWMAbsolutePositionGood())
-        return Vector2i(xAbsRelToRoot, yAbsRelToRoot);
+        return {xAbsRelToRoot, yAbsRelToRoot};
 
     // CASE 2: most modern WMs support EWMH and can define _NET_FRAME_EXTENTS
     // with the exact frame size to subtract, so if present, we prefer it and
@@ -765,7 +830,7 @@ Vector2i WindowImplX11::getPosition() const
     {
         // Get final X/Y coordinates: subtract EWMH frame extents from
         // absolute window position.
-        return Vector2i((xAbsRelToRoot - static_cast<int>(xFrameExtent)), (yAbsRelToRoot - static_cast<int>(yFrameExtent)));
+        return {(xAbsRelToRoot - static_cast<int>(xFrameExtent)), (yAbsRelToRoot - static_cast<int>(yFrameExtent))};
     }
 
     // CASE 3: EWMH frame extents were not available, use geometry.
@@ -801,7 +866,7 @@ Vector2i WindowImplX11::getPosition() const
 
     XGetGeometry(m_display, ancestor, &root, &xRelToRoot, &yRelToRoot, &width, &height, &borderWidth, &depth);
 
-    return Vector2i(xRelToRoot, yRelToRoot);
+    return {xRelToRoot, yRelToRoot};
 }
 
 
@@ -828,16 +893,31 @@ void WindowImplX11::setSize(const Vector2u& size)
     // If resizing is disable for the window we have to update the size hints (required by some window managers).
     if (m_useSizeHints)
     {
-        XSizeHints* sizeHints = XAllocSizeHints();
-        sizeHints->flags      = PMinSize | PMaxSize;
-        sizeHints->min_width = sizeHints->max_width = static_cast<int>(size.x);
-        sizeHints->min_height = sizeHints->max_height = static_cast<int>(size.y);
-        XSetWMNormalHints(m_display, m_window, sizeHints);
-        XFree(sizeHints);
+        XSizeHints sizeHints{};
+        sizeHints.flags     = PMinSize | PMaxSize;
+        sizeHints.min_width = sizeHints.max_width = static_cast<int>(size.x);
+        sizeHints.min_height = sizeHints.max_height = static_cast<int>(size.y);
+        XSetWMNormalHints(m_display, m_window, &sizeHints);
     }
 
     XResizeWindow(m_display, m_window, size.x, size.y);
     XFlush(m_display);
+}
+
+
+////////////////////////////////////////////////////////////
+void WindowImplX11::setMinimumSize(const std::optional<Vector2u>& minimumSize)
+{
+    WindowImpl::setMinimumSize(minimumSize);
+    setWindowSizeConstraints();
+}
+
+
+////////////////////////////////////////////////////////////
+void WindowImplX11::setMaximumSize(const std::optional<Vector2u>& maximumSize)
+{
+    WindowImpl::setMaximumSize(maximumSize);
+    setWindowSizeConstraints();
 }
 
 
@@ -848,13 +928,12 @@ void WindowImplX11::setTitle(const String& title)
     // There is however an option to tell the window manager your Unicode title via hints.
 
     // Convert to UTF-8 encoding.
-    std::basic_string<std::uint8_t> utf8Title;
-    Utf32::toUtf8(title.begin(), title.end(), std::back_inserter(utf8Title));
+    const std::basic_string<std::uint8_t> utf8Title = title.toUtf8();
 
-    Atom useUtf8 = getAtom("UTF8_STRING", false);
+    const Atom useUtf8 = getAtom("UTF8_STRING", false);
 
     // Set the _NET_WM_NAME atom, which specifies a UTF-8 encoded window title.
-    Atom wmName = getAtom("_NET_WM_NAME", false);
+    const Atom wmName = getAtom("_NET_WM_NAME", false);
     XChangeProperty(m_display,
                     m_window,
                     wmName,
@@ -865,7 +944,7 @@ void WindowImplX11::setTitle(const String& title)
                     static_cast<int>(utf8Title.size()));
 
     // Set the _NET_WM_ICON_NAME atom, which specifies a UTF-8 encoded window title.
-    Atom wmIconName = getAtom("_NET_WM_ICON_NAME", false);
+    const Atom wmIconName = getAtom("_NET_WM_ICON_NAME", false);
     XChangeProperty(m_display,
                     m_window,
                     wmIconName,
@@ -896,7 +975,7 @@ void WindowImplX11::setTitle(const String& title)
 void WindowImplX11::setIcon(const Vector2u& size, const std::uint8_t* pixels)
 {
     // X11 wants BGRA pixels: swap red and blue channels
-    // Note: this memory will be freed by XDestroyImage
+    // Note: this memory will be freed by X11Ptr<XImage> deleter
     auto* iconPixels = static_cast<std::uint8_t*>(
         std::malloc(static_cast<std::size_t>(size.x) * static_cast<std::size_t>(size.y) * 4));
     for (std::size_t i = 0; i < static_cast<std::size_t>(size.x) * static_cast<std::size_t>(size.y); ++i)
@@ -910,16 +989,8 @@ void WindowImplX11::setIcon(const Vector2u& size, const std::uint8_t* pixels)
     // Create the icon pixmap
     Visual* defVisual = DefaultVisual(m_display, m_screen);
     auto    defDepth  = static_cast<unsigned int>(DefaultDepth(m_display, m_screen));
-    XImage* iconImage = XCreateImage(m_display,
-                                     defVisual,
-                                     defDepth,
-                                     ZPixmap,
-                                     0,
-                                     reinterpret_cast<char*>(iconPixels),
-                                     size.x,
-                                     size.y,
-                                     32,
-                                     0);
+    auto    iconImage = X11Ptr<XImage>(
+        XCreateImage(m_display, defVisual, defDepth, ZPixmap, 0, reinterpret_cast<char*>(iconPixels), size.x, size.y, 32, 0));
     if (!iconImage)
     {
         err() << "Failed to set the window's icon" << std::endl;
@@ -935,12 +1006,11 @@ void WindowImplX11::setIcon(const Vector2u& size, const std::uint8_t* pixels)
     m_iconPixmap = XCreatePixmap(m_display, RootWindow(m_display, m_screen), size.x, size.y, defDepth);
     XGCValues values;
     GC        iconGC = XCreateGC(m_display, m_iconPixmap, 0, &values);
-    XPutImage(m_display, m_iconPixmap, iconGC, iconImage, 0, 0, 0, 0, size.x, size.y);
+    XPutImage(m_display, m_iconPixmap, iconGC, iconImage.get(), 0, 0, 0, 0, size.x, size.y);
     XFreeGC(m_display, iconGC);
-    XDestroyImage(iconImage);
 
     // Create the mask pixmap (must have 1 bit depth)
-    std::size_t               pitch = (size.x + 7) / 8;
+    const std::size_t         pitch = (size.x + 7) / 8;
     std::vector<std::uint8_t> maskPixels(pitch * size.y, 0);
     for (std::size_t j = 0; j < size.y; ++j)
     {
@@ -950,7 +1020,7 @@ void WindowImplX11::setIcon(const Vector2u& size, const std::uint8_t* pixels)
             {
                 if (i * 8 + k < size.x)
                 {
-                    std::uint8_t opacity = (pixels[(i * 8 + k + j * size.x) * 4 + 3] > 0) ? 1 : 0;
+                    const std::uint8_t opacity = (pixels[(i * 8 + k + j * size.x) * 4 + 3] > 0) ? 1 : 0;
                     maskPixels[i + j * pitch] |= static_cast<std::uint8_t>(opacity << k);
                 }
             }
@@ -966,12 +1036,11 @@ void WindowImplX11::setIcon(const Vector2u& size, const std::uint8_t* pixels)
                                                    1);
 
     // Send our new icon to the window through the WMHints
-    XWMHints* hints    = XAllocWMHints();
-    hints->flags       = IconPixmapHint | IconMaskHint;
-    hints->icon_pixmap = m_iconPixmap;
-    hints->icon_mask   = m_iconMaskPixmap;
-    XSetWMHints(m_display, m_window, hints);
-    XFree(hints);
+    XWMHints hints{};
+    hints.flags       = IconPixmapHint | IconMaskHint;
+    hints.icon_pixmap = m_iconPixmap;
+    hints.icon_mask   = m_iconMaskPixmap;
+    XSetWMHints(m_display, m_window, &hints);
 
     // ICCCM wants BGRA pixels: swap red and blue channels
     // ICCCM also wants the first 2 unsigned 32-bit values to be width and height
@@ -990,7 +1059,7 @@ void WindowImplX11::setIcon(const Vector2u& size, const std::uint8_t* pixels)
             (pixels[i * 4 + 2] << 0) | (pixels[i * 4 + 1] << 8) | (pixels[i * 4 + 0] << 16) | (pixels[i * 4 + 3] << 24));
     }
 
-    Atom netWmIcon = getAtom("_NET_WM_ICON");
+    const Atom netWmIcon = getAtom("_NET_WM_ICON");
 
     XChangeProperty(m_display,
                     m_window,
@@ -1056,7 +1125,7 @@ void WindowImplX11::setMouseCursor(const CursorImpl& cursor)
 ////////////////////////////////////////////////////////////
 void WindowImplX11::setMouseCursorGrabbed(bool grabbed)
 {
-    using namespace WindowsImplX11Impl;
+    using namespace WindowImplX11Impl;
 
     // This has no effect in fullscreen mode
     if (m_fullscreen || (m_cursorGrabbed == grabbed))
@@ -1067,7 +1136,7 @@ void WindowImplX11::setMouseCursorGrabbed(bool grabbed)
         // Try multiple times to grab the cursor
         for (unsigned int trial = 0; trial < maxTrialsCount; ++trial)
         {
-            int result = XGrabPointer(m_display, m_window, True, None, GrabModeAsync, GrabModeAsync, m_window, None, CurrentTime);
+            const int result = XGrabPointer(m_display, m_window, True, None, GrabModeAsync, GrabModeAsync, m_window, None, CurrentTime);
 
             if (result == GrabSuccess)
             {
@@ -1101,7 +1170,7 @@ void WindowImplX11::setKeyRepeatEnabled(bool enabled)
 ////////////////////////////////////////////////////////////
 void WindowImplX11::requestFocus()
 {
-    using namespace WindowsImplX11Impl;
+    using namespace WindowImplX11Impl;
 
     // Focus is only stolen among SFML windows, not between applications
     // Check the global list of windows to find out whether an SFML window has the focus
@@ -1109,7 +1178,7 @@ void WindowImplX11::requestFocus()
     bool sfmlWindowFocused = false;
 
     {
-        std::lock_guard lock(allWindowsMutex);
+        const std::lock_guard lock(allWindowsMutex);
         for (sf::priv::WindowImplX11* windowPtr : allWindows)
         {
             if (windowPtr->hasFocus())
@@ -1129,7 +1198,7 @@ void WindowImplX11::requestFocus()
         return; // error getting attribute
     }
 
-    bool windowViewable = (attributes.map_state == IsViewable);
+    const bool windowViewable = (attributes.map_state == IsViewable);
 
     if (sfmlWindowFocused && windowViewable)
     {
@@ -1141,14 +1210,13 @@ void WindowImplX11::requestFocus()
     {
         // Otherwise: display urgency hint (flashing application logo)
         // Ensure WM hints exist, allocate if necessary
-        XWMHints* hints = XGetWMHints(m_display, m_window);
+        auto hints = X11Ptr<XWMHints>(XGetWMHints(m_display, m_window));
         if (hints == nullptr)
-            hints = XAllocWMHints();
+            hints.reset(XAllocWMHints());
 
         // Add urgency (notification) flag to hints
         hints->flags |= XUrgencyHint;
-        XSetWMHints(m_display, m_window, hints);
-        XFree(hints);
+        XSetWMHints(m_display, m_window, hints.get());
     }
 }
 
@@ -1160,14 +1228,14 @@ bool WindowImplX11::hasFocus() const
     int      revertToReturn = 0;
     XGetInputFocus(m_display, &focusedWindow, &revertToReturn);
 
-    return (m_window == focusedWindow);
+    return m_window == focusedWindow;
 }
 
 
 ////////////////////////////////////////////////////////////
 void WindowImplX11::grabFocus()
 {
-    using namespace WindowsImplX11Impl;
+    using namespace WindowImplX11Impl;
 
     Atom netActiveWindow = None;
 
@@ -1193,11 +1261,11 @@ void WindowImplX11::grabFocus()
         event.xclient.data.l[1]    = static_cast<long>(m_lastInputTime);
         event.xclient.data.l[2]    = 0; // We don't know the currently active window
 
-        int result = XSendEvent(m_display,
-                                DefaultRootWindow(m_display),
-                                False,
-                                SubstructureNotifyMask | SubstructureRedirectMask,
-                                &event);
+        const int result = XSendEvent(m_display,
+                                      DefaultRootWindow(m_display),
+                                      False,
+                                      SubstructureNotifyMask | SubstructureRedirectMask,
+                                      &event);
 
         XFlush(m_display);
 
@@ -1216,7 +1284,7 @@ void WindowImplX11::grabFocus()
 ////////////////////////////////////////////////////////////
 void WindowImplX11::setVideoMode(const VideoMode& mode)
 {
-    using namespace WindowsImplX11Impl;
+    using namespace WindowImplX11Impl;
 
     // Skip mode switching if the new mode is equal to the desktop mode
     if (mode == VideoMode::getDesktopMode())
@@ -1236,35 +1304,27 @@ void WindowImplX11::setVideoMode(const VideoMode& mode)
     ::Window rootWindow = RootWindow(m_display, m_screen);
 
     // Get the screen resources
-    XRRScreenResources* res = XRRGetScreenResources(m_display, rootWindow);
+    auto res = X11Ptr<XRRScreenResources>(XRRGetScreenResources(m_display, rootWindow));
     if (!res)
     {
         err() << "Failed to get the current screen resources for fullscreen mode, switching to window mode" << std::endl;
         return;
     }
 
-    RROutput output = getOutputPrimary(rootWindow, res, xRandRMajor, xRandRMinor);
+    RROutput output = getOutputPrimary(rootWindow, res.get(), xRandRMajor, xRandRMinor);
 
     // Get output info from output
-    XRROutputInfo* outputInfo = XRRGetOutputInfo(m_display, res, output);
+    auto outputInfo = X11Ptr<XRROutputInfo>(XRRGetOutputInfo(m_display, res.get(), output));
     if (!outputInfo || outputInfo->connection == RR_Disconnected)
     {
-        XRRFreeScreenResources(res);
-
-        // If outputInfo->connection == RR_Disconnected, free output info
-        if (outputInfo)
-            XRRFreeOutputInfo(outputInfo);
-
         err() << "Failed to get output info for fullscreen mode, switching to window mode" << std::endl;
         return;
     }
 
-    // Retreive current RRMode, screen position and rotation
-    XRRCrtcInfo* crtcInfo = XRRGetCrtcInfo(m_display, res, outputInfo->crtc);
+    // Retrieve current RRMode, screen position and rotation
+    auto crtcInfo = X11Ptr<XRRCrtcInfo>(XRRGetCrtcInfo(m_display, res.get(), outputInfo->crtc));
     if (!crtcInfo)
     {
-        XRRFreeScreenResources(res);
-        XRRFreeOutputInfo(outputInfo);
         err() << "Failed to get crtc info for fullscreen mode, switching to window mode" << std::endl;
         return;
     }
@@ -1288,8 +1348,6 @@ void WindowImplX11::setVideoMode(const VideoMode& mode)
 
     if (!modeFound)
     {
-        XRRFreeScreenResources(res);
-        XRRFreeOutputInfo(outputInfo);
         err() << "Failed to find a matching RRMode for fullscreen mode, switching to window mode" << std::endl;
         return;
     }
@@ -1299,21 +1357,26 @@ void WindowImplX11::setVideoMode(const VideoMode& mode)
     m_oldRRCrtc    = outputInfo->crtc;
 
     // Switch to fullscreen mode
-    XRRSetCrtcConfig(m_display, res, outputInfo->crtc, CurrentTime, crtcInfo->x, crtcInfo->y, xRandMode, crtcInfo->rotation, &output, 1);
+    XRRSetCrtcConfig(m_display,
+                     res.get(),
+                     outputInfo->crtc,
+                     CurrentTime,
+                     crtcInfo->x,
+                     crtcInfo->y,
+                     xRandMode,
+                     crtcInfo->rotation,
+                     &output,
+                     1);
 
     // Set "this" as the current fullscreen window
     fullscreenWindow = this;
-
-    XRRFreeScreenResources(res);
-    XRRFreeOutputInfo(outputInfo);
-    XRRFreeCrtcInfo(crtcInfo);
 }
 
 
 ////////////////////////////////////////////////////////////
 void WindowImplX11::resetVideoMode()
 {
-    using namespace WindowsImplX11Impl;
+    using namespace WindowImplX11Impl;
 
     if (fullscreenWindow == this)
     {
@@ -1323,18 +1386,17 @@ void WindowImplX11::resetVideoMode()
         int xRandRMinor;
         if (checkXRandR(xRandRMajor, xRandRMinor))
         {
-            XRRScreenResources* res = XRRGetScreenResources(m_display, DefaultRootWindow(m_display));
+            auto res = X11Ptr<XRRScreenResources>(XRRGetScreenResources(m_display, DefaultRootWindow(m_display)));
             if (!res)
             {
                 err() << "Failed to get the current screen resources to reset the video mode" << std::endl;
                 return;
             }
 
-            // Retreive current screen position and rotation
-            XRRCrtcInfo* crtcInfo = XRRGetCrtcInfo(m_display, res, m_oldRRCrtc);
+            // Retrieve current screen position and rotation
+            auto crtcInfo = X11Ptr<XRRCrtcInfo>(XRRGetCrtcInfo(m_display, res.get(), m_oldRRCrtc));
             if (!crtcInfo)
             {
-                XRRFreeScreenResources(res);
                 err() << "Failed to get crtc info to reset the video mode" << std::endl;
                 return;
             }
@@ -1356,7 +1418,7 @@ void WindowImplX11::resetVideoMode()
             }
 
             XRRSetCrtcConfig(m_display,
-                             res,
+                             res.get(),
                              m_oldRRCrtc,
                              CurrentTime,
                              crtcInfo->x,
@@ -1365,9 +1427,6 @@ void WindowImplX11::resetVideoMode()
                              crtcInfo->rotation,
                              &output,
                              1);
-
-            XRRFreeCrtcInfo(crtcInfo);
-            XRRFreeScreenResources(res);
         }
 
         // Reset the fullscreen window
@@ -1379,13 +1438,13 @@ void WindowImplX11::resetVideoMode()
 ////////////////////////////////////////////////////////////
 void WindowImplX11::switchToFullscreen()
 {
-    using namespace WindowsImplX11Impl;
+    using namespace WindowImplX11Impl;
 
     grabFocus();
 
     if (ewmhSupported())
     {
-        Atom netWmBypassCompositor = getAtom("_NET_WM_BYPASS_COMPOSITOR");
+        const Atom netWmBypassCompositor = getAtom("_NET_WM_BYPASS_COMPOSITOR");
 
         if (netWmBypassCompositor)
         {
@@ -1401,8 +1460,8 @@ void WindowImplX11::switchToFullscreen()
                             1);
         }
 
-        Atom netWmState           = getAtom("_NET_WM_STATE", true);
-        Atom netWmStateFullscreen = getAtom("_NET_WM_STATE_FULLSCREEN", true);
+        const Atom netWmState           = getAtom("_NET_WM_STATE", true);
+        const Atom netWmStateFullscreen = getAtom("_NET_WM_STATE_FULLSCREEN", true);
 
         if (!netWmState || !netWmStateFullscreen)
         {
@@ -1420,11 +1479,11 @@ void WindowImplX11::switchToFullscreen()
         event.xclient.data.l[2]    = 0; // No second property
         event.xclient.data.l[3]    = 1; // Normal window
 
-        int result = XSendEvent(m_display,
-                                DefaultRootWindow(m_display),
-                                False,
-                                SubstructureNotifyMask | SubstructureRedirectMask,
-                                &event);
+        const int result = XSendEvent(m_display,
+                                      DefaultRootWindow(m_display),
+                                      False,
+                                      SubstructureNotifyMask | SubstructureRedirectMask,
+                                      &event);
 
         if (!result)
             err() << "Setting fullscreen failed, could not send \"_NET_WM_STATE\" event" << std::endl;
@@ -1435,10 +1494,10 @@ void WindowImplX11::switchToFullscreen()
 ////////////////////////////////////////////////////////////
 void WindowImplX11::setProtocols()
 {
-    using namespace WindowsImplX11Impl;
+    using namespace WindowImplX11Impl;
 
-    Atom wmProtocols    = getAtom("WM_PROTOCOLS");
-    Atom wmDeleteWindow = getAtom("WM_DELETE_WINDOW");
+    const Atom wmProtocols    = getAtom("WM_PROTOCOLS");
+    const Atom wmDeleteWindow = getAtom("WM_DELETE_WINDOW");
 
     if (!wmProtocols)
     {
@@ -1503,7 +1562,7 @@ void WindowImplX11::setProtocols()
 ////////////////////////////////////////////////////////////
 void WindowImplX11::initialize()
 {
-    using namespace WindowsImplX11Impl;
+    using namespace WindowImplX11Impl;
 
     // Create the input context
     m_inputMethod = openXim();
@@ -1528,8 +1587,8 @@ void WindowImplX11::initialize()
         err() << "Failed to create input context for window -- TextEntered event won't be able to return unicode"
               << std::endl;
 
-    Atom wmWindowType       = getAtom("_NET_WM_WINDOW_TYPE", false);
-    Atom wmWindowTypeNormal = getAtom("_NET_WM_WINDOW_TYPE_NORMAL", false);
+    const Atom wmWindowType       = getAtom("_NET_WM_WINDOW_TYPE", false);
+    Atom       wmWindowTypeNormal = getAtom("_NET_WM_WINDOW_TYPE_NORMAL", false);
 
     if (wmWindowType && wmWindowTypeNormal)
     {
@@ -1556,7 +1615,7 @@ void WindowImplX11::initialize()
     XFlush(m_display);
 
     // Add this window to the global list of windows (required for focus request)
-    std::lock_guard lock(allWindowsMutex);
+    const std::lock_guard lock(allWindowsMutex);
     allWindows.push_back(this);
 }
 
@@ -1566,7 +1625,7 @@ void WindowImplX11::updateLastInputTime(::Time time)
 {
     if (time && (time != m_lastInputTime))
     {
-        Atom netWmUserTime = getAtom("_NET_WM_USER_TIME", true);
+        const Atom netWmUserTime = getAtom("_NET_WM_USER_TIME", true);
 
         if (netWmUserTime)
         {
@@ -1589,8 +1648,8 @@ void WindowImplX11::updateLastInputTime(::Time time)
 void WindowImplX11::createHiddenCursor()
 {
     // Create the cursor's pixmap (1x1 pixels)
-    Pixmap cursorPixmap    = XCreatePixmap(m_display, m_window, 1, 1, 1);
-    GC     graphicsContext = XCreateGC(m_display, cursorPixmap, 0, nullptr);
+    const Pixmap cursorPixmap    = XCreatePixmap(m_display, m_window, 1, 1, 1);
+    GC           graphicsContext = XCreateGC(m_display, cursorPixmap, 0, nullptr);
     XDrawPoint(m_display, cursorPixmap, graphicsContext, 0, 0);
     XFreeGC(m_display, graphicsContext);
 
@@ -1619,7 +1678,7 @@ void WindowImplX11::cleanup()
 ////////////////////////////////////////////////////////////
 bool WindowImplX11::processEvent(XEvent& windowEvent)
 {
-    using namespace WindowsImplX11Impl;
+    using namespace WindowImplX11Impl;
 
     // Convert the X11 event to a sf::Event
     switch (windowEvent.type)
@@ -1645,7 +1704,7 @@ bool WindowImplX11::processEvent(XEvent& windowEvent)
                 // Try multiple times to grab the cursor
                 for (unsigned int trial = 0; trial < maxTrialsCount; ++trial)
                 {
-                    int result = XGrabPointer(m_display, m_window, True, None, GrabModeAsync, GrabModeAsync, m_window, None, CurrentTime);
+                    const int result = XGrabPointer(m_display, m_window, True, None, GrabModeAsync, GrabModeAsync, m_window, None, CurrentTime);
 
                     if (result == GrabSuccess)
                     {
@@ -1666,13 +1725,12 @@ bool WindowImplX11::processEvent(XEvent& windowEvent)
             pushEvent(event);
 
             // If the window has been previously marked urgent (notification) as a result of a focus request, undo that
-            XWMHints* hints = XGetWMHints(m_display, m_window);
+            auto hints = X11Ptr<XWMHints>(XGetWMHints(m_display, m_window));
             if (hints != nullptr)
             {
                 // Remove urgency (notification) flag from hints
                 hints->flags &= ~XUrgencyHint;
-                XSetWMHints(m_display, m_window, hints);
-                XFree(hints);
+                XSetWMHints(m_display, m_window, hints.get());
             }
 
             break;
@@ -1719,13 +1777,13 @@ bool WindowImplX11::processEvent(XEvent& windowEvent)
             // Input methods might want random ClientMessage events
             if (!XFilterEvent(&windowEvent, None))
             {
-                static Atom wmProtocols = getAtom("WM_PROTOCOLS");
+                static const Atom wmProtocols = getAtom("WM_PROTOCOLS");
 
                 // Handle window manager protocol messages we support
                 if (windowEvent.xclient.message_type == wmProtocols)
                 {
-                    static Atom wmDeleteWindow = getAtom("WM_DELETE_WINDOW");
-                    static Atom netWmPing      = ewmhSupported() ? getAtom("_NET_WM_PING", true) : None;
+                    static const Atom wmDeleteWindow = getAtom("WM_DELETE_WINDOW");
+                    static const Atom netWmPing      = ewmhSupported() ? getAtom("_NET_WM_PING", true) : None;
 
                     if ((windowEvent.xclient.format == 32) &&
                         (windowEvent.xclient.data.l[0]) == static_cast<long>(wmDeleteWindow))
@@ -1796,12 +1854,12 @@ bool WindowImplX11::processEvent(XEvent& windowEvent)
                     Status       status;
                     std::uint8_t keyBuffer[64];
 
-                    int length = Xutf8LookupString(m_inputContext,
-                                                   &windowEvent.xkey,
-                                                   reinterpret_cast<char*>(keyBuffer),
-                                                   sizeof(keyBuffer),
-                                                   nullptr,
-                                                   &status);
+                    const int length = Xutf8LookupString(m_inputContext,
+                                                         &windowEvent.xkey,
+                                                         reinterpret_cast<char*>(keyBuffer),
+                                                         sizeof(keyBuffer),
+                                                         nullptr,
+                                                         &status);
 
                     if (status == XBufferOverflow)
                         err() << "A TextEntered event has more than 64 bytes of UTF-8 input, and "
@@ -1868,7 +1926,7 @@ bool WindowImplX11::processEvent(XEvent& windowEvent)
         case ButtonPress:
         {
             // Buttons 4 and 5 are the vertical wheel and 6 and 7 the horizontal wheel.
-            unsigned int button = windowEvent.xbutton.button;
+            const unsigned int button = windowEvent.xbutton.button;
             if ((button == Button1) || (button == Button2) || (button == Button3) || (button == 8) || (button == 9))
             {
                 Event event;
@@ -1879,11 +1937,11 @@ bool WindowImplX11::processEvent(XEvent& windowEvent)
                 // clang-format off
                 switch(button)
                 {
-                    case Button1: event.mouseButton.button = Mouse::Left;     break;
-                    case Button2: event.mouseButton.button = Mouse::Middle;   break;
-                    case Button3: event.mouseButton.button = Mouse::Right;    break;
-                    case 8:       event.mouseButton.button = Mouse::XButton1; break;
-                    case 9:       event.mouseButton.button = Mouse::XButton2; break;
+                    case Button1: event.mouseButton.button = Mouse::Button::Left;   break;
+                    case Button2: event.mouseButton.button = Mouse::Button::Middle; break;
+                    case Button3: event.mouseButton.button = Mouse::Button::Right;  break;
+                    case 8:       event.mouseButton.button = Mouse::Button::Extra1; break;
+                    case 9:       event.mouseButton.button = Mouse::Button::Extra2; break;
                 }
                 // clang-format on
 
@@ -1898,7 +1956,7 @@ bool WindowImplX11::processEvent(XEvent& windowEvent)
         // Mouse button released
         case ButtonRelease:
         {
-            unsigned int button = windowEvent.xbutton.button;
+            const unsigned int button = windowEvent.xbutton.button;
             if ((button == Button1) || (button == Button2) || (button == Button3) || (button == 8) || (button == 9))
             {
                 Event event;
@@ -1908,19 +1966,19 @@ bool WindowImplX11::processEvent(XEvent& windowEvent)
                 switch (button)
                 {
                     case Button1:
-                        event.mouseButton.button = Mouse::Left;
+                        event.mouseButton.button = Mouse::Button::Left;
                         break;
                     case Button2:
-                        event.mouseButton.button = Mouse::Middle;
+                        event.mouseButton.button = Mouse::Button::Middle;
                         break;
                     case Button3:
-                        event.mouseButton.button = Mouse::Right;
+                        event.mouseButton.button = Mouse::Button::Right;
                         break;
                     case 8:
-                        event.mouseButton.button = Mouse::XButton1;
+                        event.mouseButton.button = Mouse::Button::Extra1;
                         break;
                     case 9:
-                        event.mouseButton.button = Mouse::XButton2;
+                        event.mouseButton.button = Mouse::Button::Extra2;
                         break;
                 }
                 pushEvent(event);
@@ -1930,7 +1988,7 @@ bool WindowImplX11::processEvent(XEvent& windowEvent)
                 Event event;
 
                 event.type                   = Event::MouseWheelScrolled;
-                event.mouseWheelScroll.wheel = Mouse::VerticalWheel;
+                event.mouseWheelScroll.wheel = Mouse::Wheel::Vertical;
                 event.mouseWheelScroll.delta = (button == Button4) ? 1 : -1;
                 event.mouseWheelScroll.x     = windowEvent.xbutton.x;
                 event.mouseWheelScroll.y     = windowEvent.xbutton.y;
@@ -1940,7 +1998,7 @@ bool WindowImplX11::processEvent(XEvent& windowEvent)
             {
                 Event event;
                 event.type                   = Event::MouseWheelScrolled;
-                event.mouseWheelScroll.wheel = Mouse::HorizontalWheel;
+                event.mouseWheelScroll.wheel = Mouse::Wheel::Horizontal;
                 event.mouseWheelScroll.delta = (button == 6) ? 1 : -1;
                 event.mouseWheelScroll.x     = windowEvent.xbutton.x;
                 event.mouseWheelScroll.y     = windowEvent.xbutton.y;
@@ -2065,7 +2123,7 @@ RROutput WindowImplX11::getOutputPrimary(::Window& rootWindow, XRRScreenResource
     // if xRandR version >= 1.3 get the primary screen else take the first screen
     if ((xRandRMajor == 1 && xRandRMinor >= 3) || xRandRMajor > 1)
     {
-        RROutput output = XRRGetOutputPrimary(m_display, rootWindow);
+        const RROutput output = XRRGetOutputPrimary(m_display, rootWindow);
 
         // Check if returned output is valid, otherwise use the first screen
         if (output == None)
@@ -2088,7 +2146,7 @@ Vector2i WindowImplX11::getPrimaryMonitorPosition()
     ::Window rootWindow = RootWindow(m_display, m_screen);
 
     // Get the screen resources
-    XRRScreenResources* res = XRRGetScreenResources(m_display, rootWindow);
+    auto res = X11Ptr<XRRScreenResources>(XRRGetScreenResources(m_display, rootWindow));
     if (!res)
     {
         err() << "Failed to get the current screen resources for primary monitor position" << std::endl;
@@ -2101,28 +2159,20 @@ Vector2i WindowImplX11::getPrimaryMonitorPosition()
     if (!checkXRandR(xRandRMajor, xRandRMinor))
         xRandRMajor = xRandRMinor = 0;
 
-    RROutput output = getOutputPrimary(rootWindow, res, xRandRMajor, xRandRMinor);
+    const RROutput output = getOutputPrimary(rootWindow, res.get(), xRandRMajor, xRandRMinor);
 
     // Get output info from output
-    XRROutputInfo* outputInfo = XRRGetOutputInfo(m_display, res, output);
+    auto outputInfo = X11Ptr<XRROutputInfo>(XRRGetOutputInfo(m_display, res.get(), output));
     if (!outputInfo || outputInfo->connection == RR_Disconnected)
     {
-        XRRFreeScreenResources(res);
-
-        // If outputInfo->connection == RR_Disconnected, free output info
-        if (outputInfo)
-            XRRFreeOutputInfo(outputInfo);
-
         err() << "Failed to get output info for primary monitor position" << std::endl;
         return monitorPosition;
     }
 
-    // Retreive current RRMode, screen position and rotation
-    XRRCrtcInfo* crtcInfo = XRRGetCrtcInfo(m_display, res, outputInfo->crtc);
+    // Retrieve current RRMode, screen position and rotation
+    auto crtcInfo = X11Ptr<XRRCrtcInfo>(XRRGetCrtcInfo(m_display, res.get(), outputInfo->crtc));
     if (!crtcInfo)
     {
-        XRRFreeScreenResources(res);
-        XRRFreeOutputInfo(outputInfo);
         err() << "Failed to get crtc info for primary monitor position" << std::endl;
         return monitorPosition;
     }
@@ -2130,11 +2180,31 @@ Vector2i WindowImplX11::getPrimaryMonitorPosition()
     monitorPosition.x = crtcInfo->x;
     monitorPosition.y = crtcInfo->y;
 
-    XRRFreeCrtcInfo(crtcInfo);
-    XRRFreeOutputInfo(outputInfo);
-    XRRFreeScreenResources(res);
-
     return monitorPosition;
+}
+
+
+////////////////////////////////////////////////////////////
+void WindowImplX11::setWindowSizeConstraints() const
+{
+    // Do nothing if resizing is disabled
+    if (m_useSizeHints)
+        return;
+
+    XSizeHints sizeHints{};
+    if (const auto minimumSize = getMinimumSize())
+    {
+        sizeHints.flags |= PMinSize;
+        sizeHints.min_width  = static_cast<int>(minimumSize->x);
+        sizeHints.min_height = static_cast<int>(minimumSize->y);
+    }
+    if (const auto maximumSize = getMaximumSize())
+    {
+        sizeHints.flags |= PMaxSize;
+        sizeHints.max_width  = static_cast<int>(maximumSize->x);
+        sizeHints.max_height = static_cast<int>(maximumSize->y);
+    }
+    XSetWMNormalHints(m_display, m_window, &sizeHints);
 }
 
 } // namespace sf::priv

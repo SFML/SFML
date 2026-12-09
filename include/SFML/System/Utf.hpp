@@ -29,8 +29,10 @@
 ////////////////////////////////////////////////////////////
 #include <SFML/Config.hpp>
 
-#include <cstdlib>
 #include <locale>
+
+#include <cstdint>
+#include <cstdlib>
 
 
 namespace sf

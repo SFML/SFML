@@ -26,6 +26,7 @@
 // Headers
 ////////////////////////////////////////////////////////////
 #include <SFML/Audio/ALCheck.hpp>
+
 #include <SFML/System/Err.hpp>
 
 #include <ostream>
@@ -42,7 +43,7 @@ namespace
 namespace AlCheckImpl
 {
 thread_local ALenum lastError(AL_NO_ERROR);
-}
+} // namespace AlCheckImpl
 } // namespace
 
 namespace sf::priv
@@ -51,7 +52,7 @@ namespace sf::priv
 void alCheckError(const std::filesystem::path& file, unsigned int line, std::string_view expression)
 {
     // Get the last error
-    ALenum errorCode = alGetError();
+    const ALenum errorCode = alGetError();
 
     if (errorCode != AL_NO_ERROR)
     {

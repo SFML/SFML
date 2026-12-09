@@ -42,7 +42,7 @@
 
 #elif defined(SFML_SYSTEM_MACOS)
 
-#include <SFML/Window/OSX/SensorImpl.hpp>
+#include <SFML/Window/macOS/SensorImpl.hpp>
 
 #elif defined(SFML_SYSTEM_IOS)
 

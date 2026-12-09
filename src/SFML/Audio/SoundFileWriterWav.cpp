@@ -26,11 +26,14 @@
 // Headers
 ////////////////////////////////////////////////////////////
 #include <SFML/Audio/SoundFileWriterWav.hpp>
+
 #include <SFML/System/Err.hpp>
 #include <SFML/System/Utils.hpp>
 
-#include <cassert>
 #include <ostream>
+
+#include <cassert>
+#include <cstddef>
 
 
 namespace
@@ -40,23 +43,23 @@ namespace
 
 void encode(std::ostream& stream, std::int16_t value)
 {
-    unsigned char bytes[] = {static_cast<unsigned char>(value & 0xFF), static_cast<unsigned char>(value >> 8)};
+    const std::byte bytes[] = {static_cast<std::byte>(value & 0xFF), static_cast<std::byte>(value >> 8)};
     stream.write(reinterpret_cast<const char*>(bytes), sizeof(bytes));
 }
 
 void encode(std::ostream& stream, std::uint16_t value)
 {
-    unsigned char bytes[] = {static_cast<unsigned char>(value & 0xFF), static_cast<unsigned char>(value >> 8)};
+    const std::byte bytes[] = {static_cast<std::byte>(value & 0xFF), static_cast<std::byte>(value >> 8)};
     stream.write(reinterpret_cast<const char*>(bytes), sizeof(bytes));
 }
 
 void encode(std::ostream& stream, std::uint32_t value)
 {
-    unsigned char bytes[] = {
-        static_cast<unsigned char>(value & 0x000000FF),
-        static_cast<unsigned char>((value & 0x0000FF00) >> 8),
-        static_cast<unsigned char>((value & 0x00FF0000) >> 16),
-        static_cast<unsigned char>((value & 0xFF000000) >> 24),
+    const std::byte bytes[] = {
+        static_cast<std::byte>(value & 0x000000FF),
+        static_cast<std::byte>((value & 0x0000FF00) >> 8),
+        static_cast<std::byte>((value & 0x00FF0000) >> 16),
+        static_cast<std::byte>((value & 0xFF000000) >> 24),
     };
     stream.write(reinterpret_cast<const char*>(bytes), sizeof(bytes));
 }
@@ -72,10 +75,6 @@ bool SoundFileWriterWav::check(const std::filesystem::path& filename)
 
 
 ////////////////////////////////////////////////////////////
-SoundFileWriterWav::SoundFileWriterWav() = default;
-
-
-////////////////////////////////////////////////////////////
 SoundFileWriterWav::~SoundFileWriterWav()
 {
     close();
@@ -86,7 +85,7 @@ SoundFileWriterWav::~SoundFileWriterWav()
 bool SoundFileWriterWav::open(const std::filesystem::path& filename, unsigned int sampleRate, unsigned int channelCount)
 {
     // Open the file
-    m_file.open(filename.c_str(), std::ios::binary);
+    m_file.open(filename, std::ios::binary);
     if (!m_file)
     {
         err() << "Failed to open WAV sound file for writing\n" << formatDebugPathInfo(filename) << std::endl;
@@ -94,11 +93,7 @@ bool SoundFileWriterWav::open(const std::filesystem::path& filename, unsigned in
     }
 
     // Write the header
-    if (!writeHeader(sampleRate, channelCount))
-    {
-        err() << "Failed to write header of WAV sound file\n" << formatDebugPathInfo(filename) << std::endl;
-        return false;
-    }
+    writeHeader(sampleRate, channelCount);
 
     return true;
 }
@@ -107,7 +102,7 @@ bool SoundFileWriterWav::open(const std::filesystem::path& filename, unsigned in
 ////////////////////////////////////////////////////////////
 void SoundFileWriterWav::write(const std::int16_t* samples, std::uint64_t count)
 {
-    assert(m_file.good());
+    assert(m_file.good() && "Most recent I/O operation failed");
 
     while (count--)
         encode(m_file, *samples++);
@@ -115,9 +110,9 @@ void SoundFileWriterWav::write(const std::int16_t* samples, std::uint64_t count)
 
 
 ////////////////////////////////////////////////////////////
-bool SoundFileWriterWav::writeHeader(unsigned int sampleRate, unsigned int channelCount)
+void SoundFileWriterWav::writeHeader(unsigned int sampleRate, unsigned int channelCount)
 {
-    assert(m_file.good());
+    assert(m_file.good() && "Most recent I/O operation failed");
 
     // Write the main chunk ID
     char mainChunkId[4] = {'R', 'I', 'F', 'F'};
@@ -131,30 +126,28 @@ bool SoundFileWriterWav::writeHeader(unsigned int sampleRate, unsigned int chann
     // Write the sub-chunk 1 ("format") id and size
     char fmtChunkId[4] = {'f', 'm', 't', ' '};
     m_file.write(fmtChunkId, sizeof(fmtChunkId));
-    std::uint32_t fmtChunkSize = 16;
+    const std::uint32_t fmtChunkSize = 16;
     encode(m_file, fmtChunkSize);
 
     // Write the format (PCM)
-    std::uint16_t format = 1;
+    const std::uint16_t format = 1;
     encode(m_file, format);
 
     // Write the sound attributes
     encode(m_file, static_cast<std::uint16_t>(channelCount));
     encode(m_file, sampleRate);
-    std::uint32_t byteRate = sampleRate * channelCount * 2;
+    const std::uint32_t byteRate = sampleRate * channelCount * 2;
     encode(m_file, byteRate);
-    auto blockAlign = static_cast<std::uint16_t>(channelCount * 2);
+    const auto blockAlign = static_cast<std::uint16_t>(channelCount * 2);
     encode(m_file, blockAlign);
-    std::uint16_t bitsPerSample = 16;
+    const std::uint16_t bitsPerSample = 16;
     encode(m_file, bitsPerSample);
 
     // Write the sub-chunk 2 ("data") id and size
     char dataChunkId[4] = {'d', 'a', 't', 'a'};
     m_file.write(dataChunkId, sizeof(dataChunkId));
-    std::uint32_t dataChunkSize = 0; // placeholder, will be written later
+    const std::uint32_t dataChunkSize = 0; // placeholder, will be written later
     encode(m_file, dataChunkSize);
-
-    return true;
 }
 
 
@@ -167,7 +160,7 @@ void SoundFileWriterWav::close()
         m_file.flush();
 
         // Update the main chunk size and data sub-chunk size
-        std::uint32_t fileSize = static_cast<std::uint32_t>(m_file.tellp());
+        const std::uint32_t fileSize = static_cast<std::uint32_t>(m_file.tellp());
         m_file.seekp(4);
         encode(m_file, fileSize - 8); // 8 bytes RIFF header
         m_file.seekp(40);

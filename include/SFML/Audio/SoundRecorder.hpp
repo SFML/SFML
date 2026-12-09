@@ -30,6 +30,7 @@
 #include <SFML/Audio/Export.hpp>
 
 #include <SFML/Audio/AlResource.hpp>
+
 #include <SFML/System/Time.hpp>
 
 #include <string>
@@ -192,7 +193,7 @@ protected:
     /// This constructor is only meant to be called by derived classes.
     ///
     ////////////////////////////////////////////////////////////
-    SoundRecorder();
+    SoundRecorder() = default;
 
     ////////////////////////////////////////////////////////////
     /// \brief Set the processing interval

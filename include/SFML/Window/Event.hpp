@@ -35,15 +35,16 @@
 #include <SFML/Window/Sensor.hpp>
 
 
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
+
 namespace sf
 {
 ////////////////////////////////////////////////////////////
 /// \brief Defines a system event and its parameters
 ///
 ////////////////////////////////////////////////////////////
-class Event
+struct Event
 {
-public:
     ////////////////////////////////////////////////////////////
     /// \brief Size events parameters (Resized)
     ///
@@ -201,7 +202,7 @@ public:
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
-    EventType type; //!< Type of the event
+    EventType type{}; //!< Type of the event
 
     union
     {
@@ -221,12 +222,14 @@ public:
 
 } // namespace sf
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
+
 
 ////////////////////////////////////////////////////////////
 /// \class sf::Event
 /// \ingroup window
 ///
-/// sf::Event holds all the informations about a system event
+/// sf::Event holds all the information about a system event
 /// that just happened. Events are retrieved using the
 /// sf::Window::pollEvent and sf::Window::waitEvent functions.
 ///

@@ -33,6 +33,7 @@
 
 #include <SFML/System/InputStream.hpp>
 
+#include <cstddef>
 #include <cstdlib>
 
 
@@ -45,12 +46,6 @@ namespace sf
 class SFML_SYSTEM_API MemoryInputStream : public InputStream
 {
 public:
-    ////////////////////////////////////////////////////////////
-    /// \brief Default constructor
-    ///
-    ////////////////////////////////////////////////////////////
-    MemoryInputStream();
-
     ////////////////////////////////////////////////////////////
     /// \brief Open the stream from its data
     ///
@@ -104,9 +99,9 @@ private:
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
-    const char*  m_data{};   //!< Pointer to the data in memory
-    std::int64_t m_size{};   //!< Total size of the data
-    std::int64_t m_offset{}; //!< Current reading position
+    const std::byte* m_data{};   //!< Pointer to the data in memory
+    std::int64_t     m_size{};   //!< Total size of the data
+    std::int64_t     m_offset{}; //!< Current reading position
 };
 
 } // namespace sf

@@ -23,9 +23,9 @@
 //
 ////////////////////////////////////////////////////////////
 
-#include <SFML/System/Utf.hpp>
-
 #import "NSString+stdstring.h"
+
+#include <SFML/System/Utf.hpp>
 
 @implementation NSString (NSString_stdstring)
 
@@ -64,7 +64,7 @@
 
 - (std::wstring)tostdwstring
 {
-    // According to Wikipedia, Mac OS X is Little Endian on x86 and x86-64
+    // According to Wikipedia, macOS is Little Endian on x86 and x86-64
     // https://en.wikipedia.org/wiki/Endianness
     NSData* asData = [self dataUsingEncoding:NSUTF32LittleEndianStringEncoding];
     return std::wstring(static_cast<const wchar_t*>([asData bytes]), [asData length] / sizeof(wchar_t));

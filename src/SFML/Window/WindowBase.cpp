@@ -25,12 +25,17 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include <SFML/System/Err.hpp>
 #include <SFML/Window/ContextSettings.hpp>
 #include <SFML/Window/WindowBase.hpp>
 #include <SFML/Window/WindowImpl.hpp>
 
+#include <SFML/System/Err.hpp>
+
+#include <algorithm>
+#include <limits>
 #include <ostream>
+
+#include <cassert>
 
 
 namespace
@@ -39,7 +44,7 @@ namespace
 namespace WindowsBaseImpl
 {
 const sf::WindowBase* fullscreenWindow = nullptr;
-}
+} // namespace WindowsBaseImpl
 } // namespace
 
 
@@ -91,7 +96,10 @@ void WindowBase::create(VideoMode mode, const String& title, std::uint32_t style
             if (!mode.isValid())
             {
                 err() << "The requested video mode is not available, switching to a valid mode" << std::endl;
+                assert(!VideoMode::getFullscreenModes().empty() && "No video modes available");
                 mode = VideoMode::getFullscreenModes()[0];
+                err() << "  VideoMode: { size: { " << mode.size.x << ", " << mode.size.y
+                      << " }, bitsPerPixel: " << mode.bitsPerPixel << " }" << std::endl;
             }
 
             // Update the fullscreen window
@@ -156,7 +164,8 @@ bool WindowBase::pollEvent(Event& event)
 {
     if (m_impl && m_impl->popEvent(event, false))
     {
-        return filterEvent(event);
+        filterEvent(event);
+        return true;
     }
     else
     {
@@ -170,7 +179,8 @@ bool WindowBase::waitEvent(Event& event)
 {
     if (m_impl && m_impl->popEvent(event, true))
     {
-        return filterEvent(event);
+        filterEvent(event);
+        return true;
     }
     else
     {
@@ -206,14 +216,63 @@ void WindowBase::setSize(const Vector2u& size)
 {
     if (m_impl)
     {
-        m_impl->setSize(size);
+        // Constrain requested size within minimum and maximum bounds
+        const auto minimumSize = m_impl->getMinimumSize().value_or(Vector2u());
+        const auto maximumSize = m_impl->getMaximumSize().value_or(
+            Vector2u(std::numeric_limits<unsigned int>::max(), std::numeric_limits<unsigned int>::max()));
+        const auto width  = std::clamp(size.x, minimumSize.x, maximumSize.x);
+        const auto height = std::clamp(size.y, minimumSize.y, maximumSize.y);
+
+        // Do nothing if requested size matches current size
+        const Vector2u clampedSize(width, height);
+        if (clampedSize == m_size)
+            return;
+
+        m_impl->setSize(clampedSize);
 
         // Cache the new size
-        m_size.x = size.x;
-        m_size.y = size.y;
+        m_size = clampedSize;
 
         // Notify the derived class
         onResize();
+    }
+}
+
+
+////////////////////////////////////////////////////////////
+void WindowBase::setMinimumSize(const std::optional<Vector2u>& minimumSize)
+{
+    if (m_impl)
+    {
+        [[maybe_unused]] const auto validateMinimumSize = [this, minimumSize]()
+        {
+            if (!minimumSize.has_value() || !m_impl->getMaximumSize().has_value())
+                return true;
+            return minimumSize->x <= m_impl->getMaximumSize()->x && minimumSize->y <= m_impl->getMaximumSize()->y;
+        };
+        assert(validateMinimumSize() && "Minimum size cannot be bigger than the maximum size along either axis");
+
+        m_impl->setMinimumSize(minimumSize);
+        setSize(getSize());
+    }
+}
+
+
+////////////////////////////////////////////////////////////
+void WindowBase::setMaximumSize(const std::optional<Vector2u>& maximumSize)
+{
+    if (m_impl)
+    {
+        [[maybe_unused]] const auto validateMaxiumSize = [this, maximumSize]()
+        {
+            if (!maximumSize.has_value() || !m_impl->getMinimumSize().has_value())
+                return true;
+            return maximumSize->x >= m_impl->getMinimumSize()->x && maximumSize->y >= m_impl->getMinimumSize()->y;
+        };
+        assert(validateMaxiumSize() && "Maximum size cannot be smaller than the minimum size along either axis");
+
+        m_impl->setMaximumSize(maximumSize);
+        setSize(getSize());
     }
 }
 
@@ -298,9 +357,9 @@ bool WindowBase::hasFocus() const
 
 
 ////////////////////////////////////////////////////////////
-WindowHandle WindowBase::getSystemHandle() const
+WindowHandle WindowBase::getNativeHandle() const
 {
-    return m_impl ? m_impl->getSystemHandle() : WindowHandle{};
+    return m_impl ? m_impl->getNativeHandle() : WindowHandle{};
 }
 
 
@@ -326,20 +385,17 @@ void WindowBase::onResize()
 
 
 ////////////////////////////////////////////////////////////
-bool WindowBase::filterEvent(const Event& event)
+void WindowBase::filterEvent(const Event& event)
 {
     // Notify resize events to the derived class
     if (event.type == Event::Resized)
     {
         // Cache the new size
-        m_size.x = event.size.width;
-        m_size.y = event.size.height;
+        m_size = {event.size.width, event.size.height};
 
         // Notify the derived class
         onResize();
     }
-
-    return true;
 }
 
 

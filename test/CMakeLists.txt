@@ -1,20 +1,25 @@
 include(FetchContent)
 
-set(DOCTEST_NO_INSTALL ON)
-FetchContent_Declare(doctest
-    GIT_REPOSITORY https://github.com/doctest/doctest.git
-    GIT_TAG v2.4.9
-)
-FetchContent_MakeAvailable(doctest)
-include(${doctest_SOURCE_DIR}/scripts/cmake/doctest.cmake)
-
-# Ensure that doctest sources and headers are not analyzed by any tools
-set_target_properties(doctest_with_main PROPERTIES COMPILE_OPTIONS "" EXPORT_COMPILE_COMMANDS OFF)
-get_target_property(DOCTEST_INCLUDE_DIRS doctest INTERFACE_INCLUDE_DIRECTORIES)
-target_include_directories(doctest SYSTEM INTERFACE ${DOCTEST_INCLUDE_DIRS})
-
 add_subdirectory(install)
 set_target_warnings(test-sfml-install)
+
+set(CATCH_CONFIG_FAST_COMPILE ON CACHE BOOL "")
+set(CATCH_CONFIG_NO_EXPERIMENTAL_STATIC_ANALYSIS_SUPPORT ON CACHE BOOL "")
+FetchContent_Declare(Catch2
+    GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+    GIT_TAG v3.5.0
+    GIT_SHALLOW ON)
+FetchContent_MakeAvailable(Catch2)
+include(Catch)
+
+# Build Catch2 in C++17 mode to enable C++17 features
+target_compile_features(Catch2 PRIVATE cxx_std_17)
+
+# Ensure that Catch2 sources and headers are not analyzed by any tools
+set_target_properties(Catch2 PROPERTIES COMPILE_OPTIONS "" EXPORT_COMPILE_COMMANDS OFF)
+set_target_properties(Catch2WithMain PROPERTIES EXPORT_COMPILE_COMMANDS OFF)
+get_target_property(CATCH2_INCLUDE_DIRS Catch2 INTERFACE_INCLUDE_DIRECTORIES)
+target_include_directories(Catch2 SYSTEM INTERFACE ${CATCH2_INCLUDE_DIRS})
 
 add_library(sfml-test-main STATIC
     TestUtilities/SystemUtil.hpp
@@ -25,9 +30,18 @@ add_library(sfml-test-main STATIC
     TestUtilities/GraphicsUtil.cpp
 )
 target_include_directories(sfml-test-main PUBLIC TestUtilities)
-target_compile_definitions(sfml-test-main PUBLIC DOCTEST_CONFIG_REQUIRE_STRINGIFICATION_FOR_ALL_USED_TYPES)
-target_link_libraries(sfml-test-main PUBLIC SFML::System doctest::doctest_with_main)
+target_link_libraries(sfml-test-main PUBLIC SFML::System Catch2::Catch2WithMain)
 set_target_warnings(sfml-test-main)
+
+# set the target flags to use the appropriate C++ standard library
+sfml_set_stdlib(Catch2)
+sfml_set_stdlib(Catch2WithMain)
+sfml_set_stdlib(sfml-test-main)
+
+sfml_set_option(SFML_RUN_DISPLAY_TESTS ON BOOL "TRUE to run tests that require a display, FALSE to ignore it")
+if(SFML_RUN_DISPLAY_TESTS)
+    target_compile_definitions(sfml-test-main PRIVATE SFML_RUN_DISPLAY_TESTS)
+endif()
 
 set(SYSTEM_SRC
     System/Angle.test.cpp
@@ -36,12 +50,13 @@ set(SYSTEM_SRC
     System/Err.test.cpp
     System/FileInputStream.test.cpp
     System/MemoryInputStream.test.cpp
+    System/Sleep.test.cpp
     System/String.test.cpp
     System/Time.test.cpp
     System/Vector2.test.cpp
     System/Vector3.test.cpp
 )
-sfml_add_test(test-sfml-system "${SYSTEM_SRC}" SFML::System)
+sfml_add_test(test-sfml-system "${SYSTEM_SRC}" "")
 target_compile_definitions(test-sfml-system PRIVATE
     EXPECTED_SFML_VERSION_MAJOR=${SFML_VERSION_MAJOR}
     EXPECTED_SFML_VERSION_MINOR=${SFML_VERSION_MINOR}
@@ -49,21 +64,21 @@ target_compile_definitions(test-sfml-system PRIVATE
     EXPECTED_SFML_VERSION_IS_RELEASE=$<IF:$<BOOL:${VERSION_IS_RELEASE}>,true,false>
 )
 
-sfml_set_option(SFML_RUN_DISPLAY_TESTS ON BOOL "TRUE to run tests that require a display, FALSE to ignore it")
-
 set(WINDOW_SRC
+    Window/Clipboard.test.cpp
     Window/Context.test.cpp
     Window/ContextSettings.test.cpp
     Window/Cursor.test.cpp
+    Window/Event.test.cpp
     Window/GlResource.test.cpp
+    Window/Joystick.test.cpp
+    Window/Keyboard.test.cpp
     Window/VideoMode.test.cpp
+    Window/Vulkan.test.cpp
     Window/Window.test.cpp
     Window/WindowBase.test.cpp
 )
 sfml_add_test(test-sfml-window "${WINDOW_SRC}" SFML::Window)
-if(SFML_RUN_DISPLAY_TESTS)
-    target_compile_definitions(test-sfml-window PRIVATE SFML_RUN_DISPLAY_TESTS)
-endif()
 
 set(GRAPHICS_SRC
     Graphics/BlendMode.test.cpp
@@ -118,6 +133,7 @@ set(AUDIO_SRC
     Audio/Sound.test.cpp
     Audio/SoundBuffer.test.cpp
     Audio/SoundBufferRecorder.test.cpp
+    Audio/SoundFileFactory.test.cpp
     Audio/SoundRecorder.test.cpp
     Audio/SoundSource.test.cpp
     Audio/SoundStream.test.cpp

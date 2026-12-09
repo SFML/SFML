@@ -39,7 +39,7 @@
 #include <SFML/Window/Unix/ClipboardImpl.hpp>
 #endif
 #elif defined(SFML_SYSTEM_MACOS)
-#include <SFML/Window/OSX/ClipboardImpl.hpp>
+#include <SFML/Window/macOS/ClipboardImpl.hpp>
 #elif defined(SFML_SYSTEM_IOS)
 #include <SFML/Window/iOS/ClipboardImpl.hpp>
 #elif defined(SFML_SYSTEM_ANDROID)

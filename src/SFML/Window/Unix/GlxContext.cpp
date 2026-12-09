@@ -26,10 +26,12 @@
 // Headers
 ////////////////////////////////////////////////////////////
 
-#include <SFML/System/Err.hpp>
 #include <SFML/Window/Unix/Display.hpp>
 #include <SFML/Window/Unix/GlxContext.hpp>
+#include <SFML/Window/Unix/Utils.hpp>
 #include <SFML/Window/Unix/WindowImplX11.hpp>
+
+#include <SFML/System/Err.hpp>
 
 #include <mutex>
 #include <ostream>
@@ -44,7 +46,7 @@
 #endif
 
 #if !defined(GLX_DEBUGGING) && defined(SFML_DEBUG)
-// Enable this to print messages to err() everytime GLX produces errors
+// Enable this to print messages to err() every time GLX produces errors
 //#define GLX_DEBUGGING
 #endif
 
@@ -136,7 +138,7 @@ GlxContext::GlxContext(GlxContext* shared, const ContextSettings& settings, cons
     ensureExtensionsInit(m_display, DefaultScreen(m_display));
 
     // Create the rendering surface from the owner window
-    createSurface(owner.getSystemHandle());
+    createSurface(owner.getNativeHandle());
 
     // Create the context
     createContext(shared);
@@ -313,14 +315,14 @@ XVisualInfo GlxContext::selectBestVisual(::Display* display, unsigned int bitsPe
     const int screen = DefaultScreen(display);
 
     // Retrieve all the visuals
-    int          count;
-    XVisualInfo* visuals = XGetVisualInfo(display, 0, nullptr, &count);
+    int  count;
+    auto visuals = X11Ptr<XVisualInfo[]>(XGetVisualInfo(display, 0, nullptr, &count));
     if (visuals)
     {
         // Evaluate all the returned visuals, and pick the best one
         int         bestScore  = 0x7FFFFFFF;
         XVisualInfo bestVisual = XVisualInfo();
-        for (int i = 0; i < count; ++i)
+        for (std::size_t i = 0; i < static_cast<std::size_t>(count); ++i)
         {
             // Filter by screen
             if (visuals[i].screen != screen)
@@ -370,18 +372,18 @@ XVisualInfo GlxContext::selectBestVisual(::Display* display, unsigned int bitsPe
             }
 
             // TODO: Replace this with proper acceleration detection
-            bool accelerated = true;
+            const bool accelerated = true;
 
             // Evaluate the visual
-            int color = red + green + blue + alpha;
-            int score = evaluateFormat(bitsPerPixel,
-                                       settings,
-                                       color,
-                                       depth,
-                                       stencil,
-                                       multiSampling ? samples : 0,
-                                       accelerated,
-                                       sRgb == True);
+            const int color = red + green + blue + alpha;
+            const int score = evaluateFormat(bitsPerPixel,
+                                             settings,
+                                             color,
+                                             depth,
+                                             stencil,
+                                             multiSampling ? samples : 0,
+                                             accelerated,
+                                             sRgb == True);
 
             // If it's better than the current best, make it the new best
             if (score < bestScore)
@@ -391,9 +393,6 @@ XVisualInfo GlxContext::selectBestVisual(::Display* display, unsigned int bitsPe
             }
         }
 
-        // Free the array of visuals
-        XFree(visuals);
-
         return bestVisual;
     }
     else
@@ -401,7 +400,7 @@ XVisualInfo GlxContext::selectBestVisual(::Display* display, unsigned int bitsPe
         // Should never happen...
         err() << "No GLX visual found. You should check your graphics driver" << std::endl;
 
-        return XVisualInfo();
+        return {};
     }
 }
 
@@ -458,17 +457,15 @@ void GlxContext::updateSettingsFromWindow()
 
     // Get its visuals
     XVisualInfo tpl;
-    tpl.screen              = DefaultScreen(m_display);
-    tpl.visualid            = XVisualIDFromVisual(windowAttributes.visual);
-    int          nbVisuals  = 0;
-    XVisualInfo* visualInfo = XGetVisualInfo(m_display, VisualIDMask | VisualScreenMask, &tpl, &nbVisuals);
+    tpl.screen      = DefaultScreen(m_display);
+    tpl.visualid    = XVisualIDFromVisual(windowAttributes.visual);
+    int  nbVisuals  = 0;
+    auto visualInfo = X11Ptr<XVisualInfo>(XGetVisualInfo(m_display, VisualIDMask | VisualScreenMask, &tpl, &nbVisuals));
 
     if (!visualInfo)
         return;
 
-    updateSettingsFromVisualInfo(visualInfo);
-
-    XFree(visualInfo);
+    updateSettingsFromVisualInfo(visualInfo.get());
 }
 
 
@@ -488,7 +485,7 @@ void GlxContext::createSurface(GlxContext* shared, const Vector2u& size, unsigne
         glXQueryVersion(m_display, &major, &minor);
 
         // Check if glXCreatePbuffer is available (requires GLX 1.3 or greater)
-        bool hasCreatePbuffer = ((major > 1) || (minor >= 3));
+        const bool hasCreatePbuffer = ((major > 1) || (minor >= 3));
 
         if (hasCreatePbuffer)
         {
@@ -498,12 +495,13 @@ void GlxContext::createSurface(GlxContext* shared, const Vector2u& size, unsigne
             // We don't supply attributes to match against, since
             // the visual we are matching against was already
             // deemed suitable in selectBestVisual()
-            int          nbConfigs = 0;
-            GLXFBConfig* configs   = glXChooseFBConfig(m_display, DefaultScreen(m_display), nullptr, &nbConfigs);
+            int  nbConfigs = 0;
+            auto configs   = X11Ptr<GLXFBConfig[]>(
+                glXChooseFBConfig(m_display, DefaultScreen(m_display), nullptr, &nbConfigs));
 
-            for (int i = 0; configs && (i < nbConfigs); ++i)
+            for (std::size_t i = 0; configs && (i < static_cast<std::size_t>(nbConfigs)); ++i)
             {
-                XVisualInfo* visual = glXGetVisualFromFBConfig(m_display, configs[i]);
+                auto visual = X11Ptr<XVisualInfo>(glXGetVisualFromFBConfig(m_display, configs[i]));
 
                 if (!visual)
                     continue;
@@ -511,11 +509,8 @@ void GlxContext::createSurface(GlxContext* shared, const Vector2u& size, unsigne
                 if (visual->visualid == visualInfo.visualid)
                 {
                     config = &configs[i];
-                    XFree(visual);
                     break;
                 }
-
-                XFree(visual);
             }
 
             if (config)
@@ -527,18 +522,13 @@ void GlxContext::createSurface(GlxContext* shared, const Vector2u& size, unsigne
 
                 updateSettingsFromVisualInfo(&visualInfo);
 
-                XFree(configs);
-
                 return;
             }
-
-            if (configs)
-                XFree(configs);
         }
     }
 
     // If pbuffers are not available we use a hidden window as the off-screen surface to draw to
-    int screen = DefaultScreen(m_display);
+    const int screen = DefaultScreen(m_display);
 
     // Define the window attributes
     XSetWindowAttributes attributes;
@@ -580,9 +570,9 @@ void GlxContext::createSurface(::Window window)
 void GlxContext::createContext(GlxContext* shared)
 {
     // Get a working copy of the context settings
-    ContextSettings settings = m_settings;
+    const ContextSettings settings = m_settings;
 
-    XVisualInfo* visualInfo = nullptr;
+    X11Ptr<XVisualInfo> visualInfo;
 
     if (m_pbuffer)
     {
@@ -592,14 +582,11 @@ void GlxContext::createContext(GlxContext* shared)
 
         int attributes[] = {GLX_FBCONFIG_ID, static_cast<int>(fbConfigId), 0, 0};
 
-        int          count    = 0;
-        GLXFBConfig* fbconfig = glXChooseFBConfig(m_display, DefaultScreen(m_display), attributes, &count);
+        int  count    = 0;
+        auto fbconfig = X11Ptr<GLXFBConfig>(glXChooseFBConfig(m_display, DefaultScreen(m_display), attributes, &count));
 
         if (count == 1)
-            visualInfo = glXGetVisualFromFBConfig(m_display, *fbconfig);
-
-        if (fbconfig)
-            XFree(fbconfig);
+            visualInfo = X11Ptr<XVisualInfo>(glXGetVisualFromFBConfig(m_display, *fbconfig));
     }
     else
     {
@@ -616,7 +603,7 @@ void GlxContext::createContext(GlxContext* shared)
         tpl.screen    = DefaultScreen(m_display);
         tpl.visualid  = XVisualIDFromVisual(windowAttributes.visual);
         int nbVisuals = 0;
-        visualInfo    = XGetVisualInfo(m_display, VisualIDMask | VisualScreenMask, &tpl, &nbVisuals);
+        visualInfo = X11Ptr<XVisualInfo>(XGetVisualInfo(m_display, VisualIDMask | VisualScreenMask, &tpl, &nbVisuals));
     }
 
     if (!visualInfo)
@@ -636,7 +623,7 @@ void GlxContext::createContext(GlxContext* shared)
         err() << "Failed to query GLX version, limited to legacy context creation" << std::endl;
 
     // Check if glXCreateContextAttribsARB is available (requires GLX 1.3 or greater)
-    bool hasCreateContextArb = SF_GLAD_GLX_ARB_create_context && ((major > 1) || (minor >= 3));
+    const bool hasCreateContextArb = SF_GLAD_GLX_ARB_create_context && ((major > 1) || (minor >= 3));
 
     // Create the OpenGL context -- first try using glXCreateContextAttribsARB
     if (hasCreateContextArb)
@@ -647,12 +634,12 @@ void GlxContext::createContext(GlxContext* shared)
         // We don't supply attributes to match against, since
         // the visual we are matching against was already
         // deemed suitable in selectBestVisual()
-        int          nbConfigs = 0;
-        GLXFBConfig* configs   = glXChooseFBConfig(m_display, DefaultScreen(m_display), nullptr, &nbConfigs);
+        int nbConfigs = 0;
+        auto configs = X11Ptr<GLXFBConfig[]>(glXChooseFBConfig(m_display, DefaultScreen(m_display), nullptr, &nbConfigs));
 
-        for (int i = 0; configs && (i < nbConfigs); ++i)
+        for (std::size_t i = 0; configs && (i < static_cast<std::size_t>(nbConfigs)); ++i)
         {
-            XVisualInfo* visual = glXGetVisualFromFBConfig(m_display, configs[i]);
+            auto visual = X11Ptr<XVisualInfo>(glXGetVisualFromFBConfig(m_display, configs[i]));
 
             if (!visual)
                 continue;
@@ -660,11 +647,8 @@ void GlxContext::createContext(GlxContext* shared)
             if (visual->visualid == visualInfo->visualid)
             {
                 config = &configs[i];
-                XFree(visual);
                 break;
             }
-
-            XFree(visual);
         }
 
         if (!config)
@@ -686,10 +670,10 @@ void GlxContext::createContext(GlxContext* shared)
             // Check if setting the profile is supported
             if (SF_GLAD_GLX_ARB_create_context_profile)
             {
-                int profile = (m_settings.attributeFlags & ContextSettings::Core)
-                                  ? GLX_CONTEXT_CORE_PROFILE_BIT_ARB
-                                  : GLX_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB;
-                int debug   = (m_settings.attributeFlags & ContextSettings::Debug) ? GLX_CONTEXT_DEBUG_BIT_ARB : 0;
+                const int profile = (m_settings.attributeFlags & ContextSettings::Core)
+                                        ? GLX_CONTEXT_CORE_PROFILE_BIT_ARB
+                                        : GLX_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB;
+                const int debug = (m_settings.attributeFlags & ContextSettings::Debug) ? GLX_CONTEXT_DEBUG_BIT_ARB : 0;
 
                 attributes.push_back(GLX_CONTEXT_PROFILE_MASK_ARB);
                 attributes.push_back(profile);
@@ -701,7 +685,7 @@ void GlxContext::createContext(GlxContext* shared)
                 if ((m_settings.attributeFlags & ContextSettings::Core) ||
                     (m_settings.attributeFlags & ContextSettings::Debug))
                     err() << "Selecting a profile during context creation is not supported,"
-                          << "disabling comptibility and debug" << std::endl;
+                          << "disabling compatibility and debug" << std::endl;
 
                 m_settings.attributeFlags = ContextSettings::Default;
             }
@@ -712,7 +696,7 @@ void GlxContext::createContext(GlxContext* shared)
 
             // RAII GLX error handler (we simply ignore errors here)
             // On an error, glXCreateContextAttribsARB will return 0 anyway
-            GlxErrorHandler handler(m_display);
+            const GlxErrorHandler handler(m_display);
 
             if (toShare)
             {
@@ -752,9 +736,6 @@ void GlxContext::createContext(GlxContext* shared)
                 }
             }
         }
-
-        if (configs)
-            XFree(configs);
     }
 
     // If glXCreateContextAttribsARB failed, use glXCreateContext
@@ -779,7 +760,7 @@ void GlxContext::createContext(GlxContext* shared)
         }
 
         // Create the context, using the target window's visual
-        m_context = glXCreateContext(m_display, visualInfo, toShare, true);
+        m_context = glXCreateContext(m_display, visualInfo.get(), toShare, true);
 
 #if defined(GLX_DEBUGGING)
         if (glxErrorOccurred)
@@ -789,9 +770,6 @@ void GlxContext::createContext(GlxContext* shared)
 
     if (!m_context)
         err() << "Failed to create an OpenGL context for this window" << std::endl;
-
-    // Free the visual info
-    XFree(visualInfo);
 }
 
 } // namespace sf::priv

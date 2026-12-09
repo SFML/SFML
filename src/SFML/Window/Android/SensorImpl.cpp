@@ -25,10 +25,14 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include <SFML/System/Time.hpp>
 #include <SFML/Window/SensorImpl.hpp>
 
+#include <SFML/System/EnumArray.hpp>
+#include <SFML/System/Time.hpp>
+
 #include <android/looper.h>
+
+#include <optional>
 
 #if defined(__clang__) || defined(__GNUC__)
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
@@ -41,10 +45,10 @@
 
 namespace
 {
-ALooper*           looper;
-ASensorManager*    sensorManager;
-ASensorEventQueue* sensorEventQueue;
-sf::Vector3f       sensorData[sf::Sensor::Count];
+ALooper*                                                               looper;
+ASensorManager*                                                        sensorManager;
+ASensorEventQueue*                                                     sensorEventQueue;
+sf::priv::EnumArray<sf::Sensor::Type, sf::Vector3f, sf::Sensor::Count> sensorData;
 } // namespace
 
 
@@ -81,7 +85,7 @@ bool SensorImpl::isAvailable(Sensor::Type sensor)
 {
     const ASensor* available = getDefaultSensor(sensor);
 
-    return available ? true : false;
+    return available != nullptr;
 }
 
 
@@ -101,8 +105,8 @@ bool SensorImpl::open(Sensor::Type sensor)
     // Set the event rate (not to consume too much battery)
     ASensorEventQueue_setEventRate(sensorEventQueue, m_sensor, static_cast<std::int32_t>(minimumDelay.asMicroseconds()));
 
-    // Save the index of the sensor
-    m_index = static_cast<unsigned int>(sensor);
+    // Save the type of the sensor
+    m_type = sensor;
 
     return true;
 }
@@ -116,12 +120,12 @@ void SensorImpl::close()
 
 
 ////////////////////////////////////////////////////////////
-Vector3f SensorImpl::update()
+Vector3f SensorImpl::update() const
 {
     // Update our sensor data list
     ALooper_pollAll(0, nullptr, nullptr, nullptr);
 
-    return sensorData[m_index];
+    return sensorData[m_type];
 }
 
 
@@ -136,15 +140,16 @@ void SensorImpl::setEnabled(bool enabled)
 
 
 ////////////////////////////////////////////////////////////
-ASensor const* SensorImpl::getDefaultSensor(Sensor::Type sensor)
+const ASensor* SensorImpl::getDefaultSensor(Sensor::Type sensor)
 {
     // Find the Android sensor type
-    static int types[] = {ASENSOR_TYPE_ACCELEROMETER,
-                          ASENSOR_TYPE_GYROSCOPE,
-                          ASENSOR_TYPE_MAGNETIC_FIELD,
-                          ASENSOR_TYPE_GRAVITY,
-                          ASENSOR_TYPE_LINEAR_ACCELERATION,
-                          ASENSOR_TYPE_ORIENTATION};
+    static EnumArray<Sensor::Type, int, Sensor::Count> types =
+        {ASENSOR_TYPE_ACCELEROMETER,
+         ASENSOR_TYPE_GYROSCOPE,
+         ASENSOR_TYPE_MAGNETIC_FIELD,
+         ASENSOR_TYPE_GRAVITY,
+         ASENSOR_TYPE_LINEAR_ACCELERATION,
+         ASENSOR_TYPE_ORIENTATION};
 
     int type = types[sensor];
 
@@ -160,48 +165,48 @@ int SensorImpl::processSensorEvents(int /* fd */, int /* events */, void* /* sen
 
     while (ASensorEventQueue_getEvents(sensorEventQueue, &event, 1) > 0)
     {
-        unsigned int type = Sensor::Count;
-        Vector3f     data;
+        std::optional<Sensor::Type> type;
+        Vector3f                    data;
 
         switch (event.type)
         {
             case ASENSOR_TYPE_ACCELEROMETER:
-                type   = Sensor::Accelerometer;
+                type   = Sensor::Type::Accelerometer;
                 data.x = event.acceleration.x;
                 data.y = event.acceleration.y;
                 data.z = event.acceleration.z;
                 break;
 
             case ASENSOR_TYPE_GYROSCOPE:
-                type   = Sensor::Gyroscope;
+                type   = Sensor::Type::Gyroscope;
                 data.x = event.vector.x;
                 data.y = event.vector.y;
                 data.z = event.vector.z;
                 break;
 
             case ASENSOR_TYPE_MAGNETIC_FIELD:
-                type   = Sensor::Magnetometer;
+                type   = Sensor::Type::Magnetometer;
                 data.x = event.magnetic.x;
                 data.y = event.magnetic.y;
                 data.z = event.magnetic.z;
                 break;
 
             case ASENSOR_TYPE_GRAVITY:
-                type   = Sensor::Gravity;
+                type   = Sensor::Type::Gravity;
                 data.x = event.vector.x;
                 data.y = event.vector.y;
                 data.z = event.vector.z;
                 break;
 
             case ASENSOR_TYPE_LINEAR_ACCELERATION:
-                type   = Sensor::UserAcceleration;
+                type   = Sensor::Type::UserAcceleration;
                 data.x = event.acceleration.x;
                 data.y = event.acceleration.y;
                 data.z = event.acceleration.z;
                 break;
 
             case ASENSOR_TYPE_ORIENTATION:
-                type   = Sensor::Orientation;
+                type   = Sensor::Type::Orientation;
                 data.x = event.vector.x;
                 data.y = event.vector.y;
                 data.z = event.vector.z;
@@ -209,10 +214,10 @@ int SensorImpl::processSensorEvents(int /* fd */, int /* events */, void* /* sen
         }
 
         // An unknown sensor event has been detected, we don't know how to process it
-        if (type == Sensor::Count)
+        if (!type)
             continue;
 
-        sensorData[type] = data;
+        sensorData[*type] = data;
     }
 
     return 1;

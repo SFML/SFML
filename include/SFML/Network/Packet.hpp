@@ -29,9 +29,11 @@
 ////////////////////////////////////////////////////////////
 #include <SFML/Network/Export.hpp>
 
-#include <cstddef>
 #include <string>
 #include <vector>
+
+#include <cstddef>
+#include <cstdint>
 
 
 namespace sf
@@ -54,37 +56,37 @@ public:
     /// Creates an empty packet.
     ///
     ////////////////////////////////////////////////////////////
-    Packet();
+    Packet() = default;
 
     ////////////////////////////////////////////////////////////
     /// \brief Virtual destructor
     ///
     ////////////////////////////////////////////////////////////
-    virtual ~Packet();
+    virtual ~Packet() = default;
 
     ////////////////////////////////////////////////////////////
     /// \brief Copy constructor
     ///
     ////////////////////////////////////////////////////////////
-    Packet(const Packet&);
+    Packet(const Packet&) = default;
 
     ////////////////////////////////////////////////////////////
     /// \brief Copy assignment
     ///
     ////////////////////////////////////////////////////////////
-    Packet& operator=(const Packet&);
+    Packet& operator=(const Packet&) = default;
 
     ////////////////////////////////////////////////////////////
     /// \brief Move constructor
     ///
     ////////////////////////////////////////////////////////////
-    Packet(Packet&&) noexcept;
+    Packet(Packet&&) noexcept = default;
 
     ////////////////////////////////////////////////////////////
     /// \brief Move assignment
     ///
     ////////////////////////////////////////////////////////////
-    Packet& operator=(Packet&&) noexcept;
+    Packet& operator=(Packet&&) noexcept = default;
 
     ////////////////////////////////////////////////////////////
     /// \brief Append data to the end of the packet
@@ -430,10 +432,10 @@ private:
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
-    std::vector<char> m_data;          //!< Data stored in the packet
-    std::size_t       m_readPos{};     //!< Current reading position in the packet
-    std::size_t       m_sendPos{};     //!< Current send position in the packet (for handling partial sends)
-    bool              m_isValid{true}; //!< Reading state of the packet
+    std::vector<std::byte> m_data;          //!< Data stored in the packet
+    std::size_t            m_readPos{};     //!< Current reading position in the packet
+    std::size_t            m_sendPos{};     //!< Current send position in the packet (for handling partial sends)
+    bool                   m_isValid{true}; //!< Reading state of the packet
 };
 
 } // namespace sf

@@ -28,12 +28,14 @@
 #include <SFML/Audio/ALCheck.hpp>
 #include <SFML/Audio/AudioDevice.hpp>
 #include <SFML/Audio/SoundRecorder.hpp>
+
 #include <SFML/System/Err.hpp>
 #include <SFML/System/Sleep.hpp>
 
+#include <ostream>
+
 #include <cassert>
 #include <cstring>
-#include <ostream>
 
 #ifdef _MSC_VER
 #pragma warning(disable : 4355) // 'this' used in base member initializer list
@@ -50,10 +52,6 @@ ALCdevice* captureDevice = nullptr;
 
 namespace sf
 {
-////////////////////////////////////////////////////////////
-SoundRecorder::SoundRecorder() = default;
-
-
 ////////////////////////////////////////////////////////////
 SoundRecorder::~SoundRecorder()
 {
@@ -88,7 +86,7 @@ bool SoundRecorder::start(unsigned int sampleRate)
     }
 
     // Determine the recording format
-    ALCenum format = (m_channelCount == 1) ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16;
+    const ALCenum format = (m_channelCount == 1) ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16;
 
     // Open the capture device for capturing 16 bits samples
     captureDevice = alcCaptureOpenDevice(m_deviceName.c_str(), sampleRate, format, static_cast<ALCsizei>(sampleRate));
@@ -182,7 +180,7 @@ bool SoundRecorder::setDevice(const std::string& name)
         awaitCapturingThread();
 
         // Determine the recording format
-        ALCenum format = (m_channelCount == 1) ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16;
+        const ALCenum format = (m_channelCount == 1) ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16;
 
         // Open the requested capture device for capturing 16 bits samples
         captureDevice = alcCaptureOpenDevice(m_deviceName.c_str(), m_sampleRate, format, static_cast<ALCsizei>(m_sampleRate));
@@ -244,7 +242,7 @@ unsigned int SoundRecorder::getChannelCount() const
 bool SoundRecorder::isAvailable()
 {
     return (priv::AudioDevice::isExtensionSupported("ALC_EXT_CAPTURE") != AL_FALSE) ||
-           (priv::AudioDevice::isExtensionSupported("ALC_EXT_capture") != AL_FALSE); // "bug" in Mac OS X 10.5 and 10.6
+           (priv::AudioDevice::isExtensionSupported("ALC_EXT_capture") != AL_FALSE); // "bug" in macOS 10.5 and 10.6
 }
 
 
@@ -330,7 +328,7 @@ void SoundRecorder::launchCapturingThread()
 {
     m_isCapturing = true;
 
-    assert(!m_thread.joinable());
+    assert(!m_thread.joinable() && "Capture thread is already running");
     m_thread = std::thread(&SoundRecorder::record, this);
 }
 

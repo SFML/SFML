@@ -86,7 +86,7 @@ struct VulkanLibraryWrapper
     {
         entryPoint = reinterpret_cast<T>(dlsym(library, name));
 
-        return (entryPoint != nullptr);
+        return entryPoint != nullptr;
     }
 
     void* library{};
@@ -203,7 +203,7 @@ bool VulkanImplX11::createVulkanSurface(const VkInstance&            instance,
     surfaceCreateInfo.dpy                        = openDisplay();
     surfaceCreateInfo.window                     = windowHandle;
 
-    bool result = (vkCreateXlibSurfaceKHR(instance, &surfaceCreateInfo, allocator, &surface) == VK_SUCCESS);
+    const bool result = (vkCreateXlibSurfaceKHR(instance, &surfaceCreateInfo, allocator, &surface) == VK_SUCCESS);
 
     closeDisplay(surfaceCreateInfo.dpy);
 

@@ -31,9 +31,10 @@
 
 #include <SFML/Audio/SoundFileReader.hpp>
 
-#include <cstddef>
 #include <filesystem>
 #include <memory>
+
+#include <cstddef>
 
 
 namespace sf
@@ -48,12 +49,6 @@ class InputStream;
 class SFML_AUDIO_API InputSoundFile
 {
 public:
-    ////////////////////////////////////////////////////////////
-    /// \brief Default constructor
-    ///
-    ////////////////////////////////////////////////////////////
-    InputSoundFile();
-
     ////////////////////////////////////////////////////////////
     /// \brief Open a sound file from the disk for reading
     ///

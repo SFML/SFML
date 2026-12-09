@@ -26,8 +26,10 @@
 // Headers
 ////////////////////////////////////////////////////////////
 #include <SFML/Graphics/GLExtensions.hpp>
-#include <SFML/System/Err.hpp>
+
 #include <SFML/Window/Context.hpp>
+
+#include <SFML/System/Err.hpp>
 
 // We check for this definition in order to avoid multiple definitions of GLAD
 // entities during unity builds of SFML.
@@ -59,9 +61,9 @@ void ensureExtensionsInit()
         initialized = true;
 
 #ifdef SFML_OPENGL_ES
-        gladLoadGLES1(reinterpret_cast<GLADloadfunc>(sf::Context::getFunction));
+        gladLoadGLES1(sf::Context::getFunction);
 #else
-        gladLoadGL(reinterpret_cast<GLADloadfunc>(sf::Context::getFunction));
+        gladLoadGL(sf::Context::getFunction);
 #endif
 
         // Retrieve the context version number

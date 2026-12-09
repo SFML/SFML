@@ -30,15 +30,12 @@
 #include <SFML/Graphics/RenderTextureImplFBO.hpp>
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Graphics/Texture.hpp>
+
 #include <SFML/Window/VideoMode.hpp>
 
 
 namespace sf
 {
-////////////////////////////////////////////////////////////
-RenderWindow::RenderWindow() = default;
-
-
 ////////////////////////////////////////////////////////////
 RenderWindow::RenderWindow(VideoMode mode, const String& title, std::uint32_t style, const ContextSettings& settings)
 {

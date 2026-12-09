@@ -25,12 +25,13 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include <SFML/System/Err.hpp>
-#include <SFML/System/String.hpp>
-#include <SFML/System/Utf.hpp>
 #include <SFML/Window/JoystickImpl.hpp>
 #include <SFML/Window/Win32/WindowImplWin32.hpp>
 #include <SFML/Window/WindowStyle.hpp>
+
+#include <SFML/System/Err.hpp>
+#include <SFML/System/String.hpp>
+#include <SFML/System/Utf.hpp>
 
 #include <cstring>
 // dbt.h is lowercase here, as a cross-compile on linux with mingw-w64
@@ -162,9 +163,9 @@ m_cursorGrabbed(m_fullscreen)
         registerWindowClass();
 
     // Compute position and size
-    HDC screenDC         = GetDC(nullptr);
-    int left             = (GetDeviceCaps(screenDC, HORZRES) - static_cast<int>(mode.size.x)) / 2;
-    int top              = (GetDeviceCaps(screenDC, VERTRES) - static_cast<int>(mode.size.y)) / 2;
+    HDC       screenDC   = GetDC(nullptr);
+    const int left       = (GetDeviceCaps(screenDC, HORZRES) - static_cast<int>(mode.size.x)) / 2;
+    const int top        = (GetDeviceCaps(screenDC, VERTRES) - static_cast<int>(mode.size.y)) / 2;
     auto [width, height] = Vector2i(mode.size);
     ReleaseDC(nullptr, screenDC);
 
@@ -273,7 +274,7 @@ WindowImplWin32::~WindowImplWin32()
 
 
 ////////////////////////////////////////////////////////////
-WindowHandle WindowImplWin32::getSystemHandle() const
+WindowHandle WindowImplWin32::getNativeHandle() const
 {
     return m_handle;
 }
@@ -301,7 +302,7 @@ Vector2i WindowImplWin32::getPosition() const
     RECT rect;
     GetWindowRect(m_handle, &rect);
 
-    return Vector2i(rect.left, rect.top);
+    return {rect.left, rect.top};
 }
 
 
@@ -321,20 +322,14 @@ Vector2u WindowImplWin32::getSize() const
     RECT rect;
     GetClientRect(m_handle, &rect);
 
-    return Vector2u(static_cast<unsigned int>(rect.right - rect.left), static_cast<unsigned int>(rect.bottom - rect.top));
+    return Vector2u(Vector2<LONG>(rect.right - rect.left, rect.bottom - rect.top));
 }
 
 
 ////////////////////////////////////////////////////////////
 void WindowImplWin32::setSize(const Vector2u& size)
 {
-    // SetWindowPos wants the total size of the window (including title bar and borders),
-    // so we have to compute it
-    RECT rectangle = {0, 0, static_cast<long>(size.x), static_cast<long>(size.y)};
-    AdjustWindowRect(&rectangle, static_cast<DWORD>(GetWindowLongPtr(m_handle, GWL_STYLE)), false);
-    int width  = rectangle.right - rectangle.left;
-    int height = rectangle.bottom - rectangle.top;
-
+    const auto [width, height] = contentSizeToWindowSize(size);
     SetWindowPos(m_handle, nullptr, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER);
 }
 
@@ -559,6 +554,20 @@ void WindowImplWin32::grabCursor(bool grabbed)
     }
 }
 
+
+////////////////////////////////////////////////////////////
+Vector2i WindowImplWin32::contentSizeToWindowSize(const Vector2u& size)
+{
+    // SetWindowPos wants the total size of the window (including title bar and borders) so we have to compute it
+    RECT rectangle = {0, 0, static_cast<long>(size.x), static_cast<long>(size.y)};
+    AdjustWindowRect(&rectangle, static_cast<DWORD>(GetWindowLongPtr(m_handle, GWL_STYLE)), false);
+    const auto width  = rectangle.right - rectangle.left;
+    const auto height = rectangle.bottom - rectangle.top;
+
+    return {width, height};
+}
+
+
 ////////////////////////////////////////////////////////////
 Keyboard::Scancode WindowImplWin32::toScancode(WPARAM wParam, LPARAM lParam)
 {
@@ -662,7 +671,7 @@ Keyboard::Scancode WindowImplWin32::toScancode(WPARAM wParam, LPARAM lParam)
         case 86: return Keyboard::Scan::NonUsBackslash;
         case 87: return Keyboard::Scan::F11;
         case 88: return Keyboard::Scan::F12;
-    
+
         case 91: return (HIWORD(lParam) & KF_EXTENDED) ? Keyboard::Scan::LSystem : Keyboard::Scan::Unknown;
         case 92: return (HIWORD(lParam) & KF_EXTENDED) ? Keyboard::Scan::RSystem : Keyboard::Scan::Unknown;
         case 93: return (HIWORD(lParam) & KF_EXTENDED) ? Keyboard::Scan::Menu    : Keyboard::Scan::Unknown;
@@ -779,14 +788,28 @@ void WindowImplWin32::processEvent(UINT message, WPARAM wParam, LPARAM lParam)
             break;
         }
 
-        // The system request the min/max window size and position
+        // Fix violations of minimum or maximum size
         case WM_GETMINMAXINFO:
         {
             // We override the returned information to remove the default limit
             // (the OS doesn't allow windows bigger than the desktop by default)
-            auto* info             = reinterpret_cast<MINMAXINFO*>(lParam);
-            info->ptMaxTrackSize.x = 50000;
-            info->ptMaxTrackSize.y = 50000;
+
+            const auto maximumSize = contentSizeToWindowSize(getMaximumSize().value_or(Vector2u(50'000, 50'000)));
+
+            MINMAXINFO& minMaxInfo      = *reinterpret_cast<PMINMAXINFO>(lParam);
+            minMaxInfo.ptMaxTrackSize.x = maximumSize.x;
+            minMaxInfo.ptMaxTrackSize.y = maximumSize.y;
+            if (getMaximumSize().has_value())
+            {
+                minMaxInfo.ptMaxSize.x = maximumSize.x;
+                minMaxInfo.ptMaxSize.y = maximumSize.y;
+            }
+            if (getMinimumSize().has_value())
+            {
+                const auto minimumSize      = contentSizeToWindowSize(getMinimumSize().value());
+                minMaxInfo.ptMinTrackSize.x = minimumSize.x;
+                minMaxInfo.ptMinTrackSize.y = minimumSize.y;
+            }
             break;
         }
 
@@ -898,7 +921,7 @@ void WindowImplWin32::processEvent(UINT message, WPARAM wParam, LPARAM lParam)
             Event event;
 
             event.type                   = Event::MouseWheelScrolled;
-            event.mouseWheelScroll.wheel = Mouse::VerticalWheel;
+            event.mouseWheelScroll.wheel = Mouse::Wheel::Vertical;
             event.mouseWheelScroll.delta = static_cast<float>(delta) / 120.f;
             event.mouseWheelScroll.x     = position.x;
             event.mouseWheelScroll.y     = position.y;
@@ -919,7 +942,7 @@ void WindowImplWin32::processEvent(UINT message, WPARAM wParam, LPARAM lParam)
 
             Event event;
             event.type                   = Event::MouseWheelScrolled;
-            event.mouseWheelScroll.wheel = Mouse::HorizontalWheel;
+            event.mouseWheelScroll.wheel = Mouse::Wheel::Horizontal;
             event.mouseWheelScroll.delta = -static_cast<float>(delta) / 120.f;
             event.mouseWheelScroll.x     = position.x;
             event.mouseWheelScroll.y     = position.y;
@@ -932,7 +955,7 @@ void WindowImplWin32::processEvent(UINT message, WPARAM wParam, LPARAM lParam)
         {
             Event event;
             event.type               = Event::MouseButtonPressed;
-            event.mouseButton.button = Mouse::Left;
+            event.mouseButton.button = Mouse::Button::Left;
             event.mouseButton.x      = static_cast<std::int16_t>(LOWORD(lParam));
             event.mouseButton.y      = static_cast<std::int16_t>(HIWORD(lParam));
             pushEvent(event);
@@ -944,7 +967,7 @@ void WindowImplWin32::processEvent(UINT message, WPARAM wParam, LPARAM lParam)
         {
             Event event;
             event.type               = Event::MouseButtonReleased;
-            event.mouseButton.button = Mouse::Left;
+            event.mouseButton.button = Mouse::Button::Left;
             event.mouseButton.x      = static_cast<std::int16_t>(LOWORD(lParam));
             event.mouseButton.y      = static_cast<std::int16_t>(HIWORD(lParam));
             pushEvent(event);
@@ -956,7 +979,7 @@ void WindowImplWin32::processEvent(UINT message, WPARAM wParam, LPARAM lParam)
         {
             Event event;
             event.type               = Event::MouseButtonPressed;
-            event.mouseButton.button = Mouse::Right;
+            event.mouseButton.button = Mouse::Button::Right;
             event.mouseButton.x      = static_cast<std::int16_t>(LOWORD(lParam));
             event.mouseButton.y      = static_cast<std::int16_t>(HIWORD(lParam));
             pushEvent(event);
@@ -968,7 +991,7 @@ void WindowImplWin32::processEvent(UINT message, WPARAM wParam, LPARAM lParam)
         {
             Event event;
             event.type               = Event::MouseButtonReleased;
-            event.mouseButton.button = Mouse::Right;
+            event.mouseButton.button = Mouse::Button::Right;
             event.mouseButton.x      = static_cast<std::int16_t>(LOWORD(lParam));
             event.mouseButton.y      = static_cast<std::int16_t>(HIWORD(lParam));
             pushEvent(event);
@@ -980,7 +1003,7 @@ void WindowImplWin32::processEvent(UINT message, WPARAM wParam, LPARAM lParam)
         {
             Event event;
             event.type               = Event::MouseButtonPressed;
-            event.mouseButton.button = Mouse::Middle;
+            event.mouseButton.button = Mouse::Button::Middle;
             event.mouseButton.x      = static_cast<std::int16_t>(LOWORD(lParam));
             event.mouseButton.y      = static_cast<std::int16_t>(HIWORD(lParam));
             pushEvent(event);
@@ -992,7 +1015,7 @@ void WindowImplWin32::processEvent(UINT message, WPARAM wParam, LPARAM lParam)
         {
             Event event;
             event.type               = Event::MouseButtonReleased;
-            event.mouseButton.button = Mouse::Middle;
+            event.mouseButton.button = Mouse::Button::Middle;
             event.mouseButton.x      = static_cast<std::int16_t>(LOWORD(lParam));
             event.mouseButton.y      = static_cast<std::int16_t>(HIWORD(lParam));
             pushEvent(event);
@@ -1004,7 +1027,7 @@ void WindowImplWin32::processEvent(UINT message, WPARAM wParam, LPARAM lParam)
         {
             Event event;
             event.type               = Event::MouseButtonPressed;
-            event.mouseButton.button = HIWORD(wParam) == XBUTTON1 ? Mouse::XButton1 : Mouse::XButton2;
+            event.mouseButton.button = HIWORD(wParam) == XBUTTON1 ? Mouse::Button::Extra1 : Mouse::Button::Extra2;
             event.mouseButton.x      = static_cast<std::int16_t>(LOWORD(lParam));
             event.mouseButton.y      = static_cast<std::int16_t>(HIWORD(lParam));
             pushEvent(event);
@@ -1016,7 +1039,7 @@ void WindowImplWin32::processEvent(UINT message, WPARAM wParam, LPARAM lParam)
         {
             Event event;
             event.type               = Event::MouseButtonReleased;
-            event.mouseButton.button = HIWORD(wParam) == XBUTTON1 ? Mouse::XButton1 : Mouse::XButton2;
+            event.mouseButton.button = HIWORD(wParam) == XBUTTON1 ? Mouse::Button::Extra1 : Mouse::Button::Extra2;
             event.mouseButton.x      = static_cast<std::int16_t>(LOWORD(lParam));
             event.mouseButton.y      = static_cast<std::int16_t>(HIWORD(lParam));
             pushEvent(event);
@@ -1043,8 +1066,8 @@ void WindowImplWin32::processEvent(UINT message, WPARAM wParam, LPARAM lParam)
         case WM_MOUSEMOVE:
         {
             // Extract the mouse local coordinates
-            int x = static_cast<std::int16_t>(LOWORD(lParam));
-            int y = static_cast<std::int16_t>(HIWORD(lParam));
+            const int x = static_cast<std::int16_t>(LOWORD(lParam));
+            const int y = static_cast<std::int16_t>(HIWORD(lParam));
 
             // Get the client area of the window
             RECT area;
@@ -1121,6 +1144,36 @@ void WindowImplWin32::processEvent(UINT message, WPARAM wParam, LPARAM lParam)
 
             break;
         }
+
+        // Work around Windows 10 bug
+        // When a maximum size is specified and the window is snapped to the edge of the display the window size is subtly too big
+        case WM_WINDOWPOSCHANGED:
+        {
+            WINDOWPOS& pos = *reinterpret_cast<PWINDOWPOS>(lParam);
+            if (pos.flags & SWP_NOSIZE)
+                break;
+
+            if (!getMaximumSize().has_value())
+                break;
+            const auto maximumSize = contentSizeToWindowSize(getMaximumSize().value());
+
+            bool shouldResize = false;
+            if (pos.cx > maximumSize.x)
+            {
+                pos.cx       = maximumSize.x;
+                shouldResize = true;
+            }
+            if (pos.cy > maximumSize.y)
+            {
+                pos.cy       = maximumSize.y;
+                shouldResize = true;
+            }
+
+            if (shouldResize)
+                SetWindowPos(m_handle, pos.hwndInsertAfter, pos.x, pos.y, pos.cx, pos.cy, 0);
+
+            break;
+        }
     }
 }
 
@@ -1134,8 +1187,8 @@ Keyboard::Key WindowImplWin32::virtualKeyCodeToSF(WPARAM key, LPARAM flags)
         // Check the scancode to distinguish between left and right shift
         case VK_SHIFT:
         {
-            static UINT lShift = MapVirtualKeyW(VK_LSHIFT, MAPVK_VK_TO_VSC);
-            UINT scancode = static_cast<UINT>((flags & (0xFF << 16)) >> 16);
+            static const UINT lShift = MapVirtualKeyW(VK_LSHIFT, MAPVK_VK_TO_VSC);
+            const UINT scancode = static_cast<UINT>((flags & (0xFF << 16)) >> 16);
             return scancode == lShift ? Keyboard::LShift : Keyboard::RShift;
         }
 

@@ -25,9 +25,10 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
+#include <SFML/Window/Android/ClipboardImpl.hpp>
+
 #include <SFML/System/Err.hpp>
 #include <SFML/System/String.hpp>
-#include <SFML/Window/Android/ClipboardImpl.hpp>
 
 #include <ostream>
 
@@ -38,7 +39,7 @@ namespace sf::priv
 String ClipboardImpl::getString()
 {
     sf::err() << "Clipboard API not implemented for Android.\n";
-    return String();
+    return {};
 }
 
 

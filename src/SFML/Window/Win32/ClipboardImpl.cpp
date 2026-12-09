@@ -25,12 +25,15 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
+#include <SFML/Window/Win32/ClipboardImpl.hpp>
+
 #include <SFML/System/Err.hpp>
 #include <SFML/System/String.hpp>
 #include <SFML/System/Win32/WindowsHeader.hpp>
-#include <SFML/Window/Win32/ClipboardImpl.hpp>
 
 #include <ostream>
+
+#include <cstring>
 
 
 namespace sf::priv
@@ -85,12 +88,12 @@ void ClipboardImpl::setString(const String& text)
     }
 
     // Create a Win32-compatible string
-    std::size_t stringSize   = (text.getSize() + 1) * sizeof(WCHAR);
-    HANDLE      stringHandle = GlobalAlloc(GMEM_MOVEABLE, stringSize);
+    const std::size_t stringSize   = (text.getSize() + 1) * sizeof(WCHAR);
+    HANDLE            stringHandle = GlobalAlloc(GMEM_MOVEABLE, stringSize);
 
     if (stringHandle)
     {
-        memcpy(GlobalLock(stringHandle), text.toWideString().data(), stringSize);
+        std::memcpy(GlobalLock(stringHandle), text.toWideString().data(), stringSize);
         GlobalUnlock(stringHandle);
         SetClipboardData(CF_UNICODETEXT, stringHandle);
     }

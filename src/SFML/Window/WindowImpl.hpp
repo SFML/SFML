@@ -39,14 +39,17 @@
 #include <SFML/Window/Vulkan.hpp>
 #include <SFML/Window/WindowHandle.hpp>
 
+#include <SFML/System/EnumArray.hpp>
+
+#include <array>
 #include <memory>
+#include <optional>
 #include <queue>
 #include <set>
 
 namespace sf
 {
 class String;
-class WindowListener;
 
 namespace priv
 {
@@ -132,7 +135,7 @@ public:
     /// \return Handle of the window
     ///
     ////////////////////////////////////////////////////////////
-    virtual WindowHandle getSystemHandle() const = 0;
+    virtual WindowHandle getNativeHandle() const = 0;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the position of the window
@@ -141,6 +144,22 @@ public:
     ///
     ////////////////////////////////////////////////////////////
     virtual Vector2i getPosition() const = 0;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Get the minimum window rendering region size
+    ///
+    /// \return Minimum size
+    ///
+    ////////////////////////////////////////////////////////////
+    std::optional<Vector2u> getMinimumSize() const;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Get the maximum window rendering region size
+    ///
+    /// \return Maximum size
+    ///
+    ////////////////////////////////////////////////////////////
+    std::optional<Vector2u> getMaximumSize() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Change the position of the window on screen
@@ -165,6 +184,26 @@ public:
     ///
     ////////////////////////////////////////////////////////////
     virtual void setSize(const Vector2u& size) = 0;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Set the minimum window rendering region size
+    ///
+    /// Pass std::nullopt to unset the minimum size
+    ///
+    /// \param minimumSize New minimum size, in pixels
+    ///
+    ////////////////////////////////////////////////////////////
+    virtual void setMinimumSize(const std::optional<Vector2u>& minimumSize);
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Set the maximum window rendering region size
+    ///
+    /// Pass std::nullopt to unset the maximum size
+    ///
+    /// \param maximumSize New maximum size, in pixels
+    ///
+    ////////////////////////////////////////////////////////////
+    virtual void setMaximumSize(const std::optional<Vector2u>& maximumSize);
 
     ////////////////////////////////////////////////////////////
     /// \brief Change the title of the window
@@ -293,11 +332,14 @@ private:
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
-    std::queue<Event>                   m_events;                     //!< Queue of available events
-    std::unique_ptr<JoystickStatesImpl> m_joystickStatesImpl;         //!< Previous state of the joysticks (PImpl)
-    Vector3f                            m_sensorValue[Sensor::Count]; //!< Previous value of the sensors
+    std::queue<Event>                                m_events;             //!< Queue of available events
+    std::unique_ptr<JoystickStatesImpl>              m_joystickStatesImpl; //!< Previous state of the joysticks (PImpl)
+    EnumArray<Sensor::Type, Vector3f, Sensor::Count> m_sensorValue;        //!< Previous value of the sensors
     float m_joystickThreshold{0.1f}; //!< Joystick threshold (minimum motion for "move" event to be generated)
-    float m_previousAxes[Joystick::Count][Joystick::AxisCount]; //!< Position of each axis last time a move event triggered, in range [-100, 100]
+    std::array<EnumArray<Joystick::Axis, float, Joystick::AxisCount>, Joystick::Count>
+        m_previousAxes{}; //!< Position of each axis last time a move event triggered, in range [-100, 100]
+    std::optional<Vector2u> m_minimumSize; //!< Minimum window size
+    std::optional<Vector2u> m_maximumSize; //!< Maximum window size
 };
 
 } // namespace priv

@@ -30,11 +30,13 @@
 #include <SFML/Audio/Export.hpp>
 
 #include <SFML/Audio/SoundSource.hpp>
+
 #include <SFML/System/Time.hpp>
 
-#include <cstdlib>
 #include <mutex>
 #include <thread>
+
+#include <cstdlib>
 
 
 namespace sf
@@ -190,7 +192,7 @@ protected:
     /// This constructor is only meant to be called by derived classes.
     ///
     ////////////////////////////////////////////////////////////
-    SoundStream();
+    SoundStream() = default;
 
     ////////////////////////////////////////////////////////////
     /// \brief Define the audio stream parameters
