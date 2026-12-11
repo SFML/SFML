@@ -43,6 +43,7 @@ TEST_CASE("[Network] sf::TcpSocket Connection (IPv4 Internet)", runIpV4InternetT
         CHECK_FALSE(tcpSocket.getCurrentCiphersuiteName().has_value());
     }
 
+#if SFML_USE_MBEDTLS
     SECTION("TLS")
     {
         CHECK(tcpSocket.connect(githubAddresses.front(), 443, sf::milliseconds(1000)) == sf::TcpSocket::Status::Done);
@@ -54,6 +55,7 @@ TEST_CASE("[Network] sf::TcpSocket Connection (IPv4 Internet)", runIpV4InternetT
             CHECK_FALSE(tcpSocket.getCurrentCiphersuiteName()->empty());
         }
     }
+#endif
 }
 
 TEST_CASE("[Network] sf::TcpSocket Connection (IPv6 Internet)", runIpV6InternetTests())
@@ -71,6 +73,7 @@ TEST_CASE("[Network] sf::TcpSocket Connection (IPv6 Internet)", runIpV6InternetT
         CHECK_FALSE(tcpSocket.getCurrentCiphersuiteName().has_value());
     }
 
+#if SFML_USE_MBEDTLS
     SECTION("TLS")
     {
         CHECK(tcpSocket.connect(microsoftAddresses.front(), 443, sf::milliseconds(1000)) == sf::TcpSocket::Status::Done);
@@ -82,4 +85,5 @@ TEST_CASE("[Network] sf::TcpSocket Connection (IPv6 Internet)", runIpV6InternetT
             CHECK_FALSE(tcpSocket.getCurrentCiphersuiteName()->empty());
         }
     }
+#endif
 }

@@ -103,6 +103,7 @@ TEST_CASE("[Network] sf::Http Connection", runIpV4InternetTests())
         }
     }
 
+#if SFML_USE_MBEDTLS
     SECTION("HTTPS Connection")
     {
         SECTION("Request Index")
@@ -169,4 +170,5 @@ TEST_CASE("[Network] sf::Http Connection", runIpV4InternetTests())
             CHECK(response.getField("accept-ranges") == "bytes");
         }
     }
+#endif
 }

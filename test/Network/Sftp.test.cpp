@@ -167,6 +167,7 @@ TEST_CASE("[Network] sf::Sftp")
         CHECK_FALSE(sftp.getSessionInfo().has_value());
     }
 
+#if SFML_USE_MBEDTLS
     SECTION("Operations without connection")
     {
         static constexpr auto disconnected = sf::Sftp::Result::Value::Disconnected;
@@ -186,7 +187,9 @@ TEST_CASE("[Network] sf::Sftp")
         CHECK(sftp.upload("foo", [](void*, std::size_t&) { return false; }).getValue() == disconnected);
         CHECK(sftp.disconnect().getValue() == sf::Sftp::Result::Value::Success);
     }
+#endif
 
+#if SFML_USE_MBEDTLS
     SECTION("Connect to non-existent server and timeout")
     {
         sf::Sftp   sftp;
@@ -195,4 +198,5 @@ TEST_CASE("[Network] sf::Sftp")
         CHECK(result.getMessage().empty());
         CHECK_FALSE(sftp.getSessionInfo().has_value());
     }
+#endif
 }
