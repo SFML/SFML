@@ -249,7 +249,8 @@ bool SoundBuffer::initialize(InputSoundFile& file)
 
     // Read the samples from the provided file
     m_samples.resize(static_cast<std::size_t>(sampleCount));
-    if (file.read(m_samples.data(), sampleCount) == sampleCount)
+    const std::uint64_t readCount = file.read(m_samples.data(), sampleCount);
+    if (readCount == sampleCount)
     {
         // Update the internal buffer with the new samples
         if (!update(file.getChannelCount(), file.getSampleRate(), file.getChannelMap()))
@@ -261,6 +262,7 @@ bool SoundBuffer::initialize(InputSoundFile& file)
         return true;
     }
 
+    err() << "Failed to initialize sound buffer (read " << readCount << " of " << sampleCount << " samples)" << std::endl;
     return false;
 }
 
