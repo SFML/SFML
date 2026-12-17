@@ -326,7 +326,7 @@ struct Text::ShaperImpl
         }
 
         // Set load flags analogous to the Font implementation
-        FT_Int32 flags = FT_LOAD_TARGET_NORMAL;
+        FT_Int32 flags = FT_LOAD_TARGET_LIGHT;
         if (outlineThickness != 0)
             flags |= FT_LOAD_NO_BITMAP;
         hb_ft_font_set_load_flags(shaper.get(), flags);
@@ -356,10 +356,10 @@ struct Text::ShaperImpl
             auto& glyphData = output.emplace_back(
                 GlyphData{glyphInfo[i].codepoint,
                           glyphInfo[i].cluster,
-                          {std::round(static_cast<float>(glyphPositions[i].x_offset) / divisor.x),
-                           std::round(static_cast<float>(glyphPositions[i].y_offset) / divisor.y)},
-                          {std::round(static_cast<float>(glyphPositions[i].x_advance) / divisor.x),
-                           std::round(static_cast<float>(glyphPositions[i].y_advance) / divisor.y)},
+                          {static_cast<float>(glyphPositions[i].x_offset) / divisor.x,
+                           static_cast<float>(glyphPositions[i].y_offset) / divisor.y},
+                          {static_cast<float>(glyphPositions[i].x_advance) / divisor.x,
+                           static_cast<float>(glyphPositions[i].y_advance) / divisor.y},
                           hb_buffer_get_direction(buffer)});
 
             // Adjust advances if we are shaping bold text
@@ -879,7 +879,7 @@ void Text::ensureGeometryUpdate() const
             // Add the glyph to the glyph list
             auto& glyphEntry    = m_glyphs.emplace_back(ShapedGlyph{glyph, {}, {}, {}});
             glyphEntry.cluster  = shapeGlyph.cluster;
-            glyphEntry.position = sf::Vector2f{x, y} + shapeGlyph.offset;
+            glyphEntry.position = {std::round(x + shapeGlyph.offset.x), std::round(y + shapeGlyph.offset.y)};
             auto isHorizontal   = false;
             auto isVertical     = false;
 
@@ -949,7 +949,7 @@ void Text::ensureGeometryUpdate() const
             {
                 // Remove unwanted x-offset when dealing with vertical spaces
                 if ((shapeGlyph.direction == HB_DIRECTION_TTB) || (shapeGlyph.direction == HB_DIRECTION_BTT))
-                    glyphEntry.position.x -= shapeGlyph.offset.x;
+                    glyphEntry.position.x = std::round(x);
 
                 // Check if we are dealing with the start of a tab
                 if (std::find(currentLineTabIndices.begin(), currentLineTabIndices.end(), shapeGlyph.cluster) !=

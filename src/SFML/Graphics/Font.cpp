@@ -544,7 +544,7 @@ Glyph Font::loadGlyph(std::uint32_t id, unsigned int characterSize, bool bold, f
         return glyph;
 
     // Load the glyph corresponding to the code point
-    FT_Int32 flags = FT_LOAD_TARGET_NORMAL;
+    FT_Int32 flags = FT_LOAD_TARGET_LIGHT;
     if (outlineThickness != 0)
         flags |= FT_LOAD_NO_BITMAP;
     if (FT_Load_Glyph(face, id, flags) != 0)
