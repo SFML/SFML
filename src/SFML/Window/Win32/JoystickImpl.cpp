@@ -721,13 +721,12 @@ bool JoystickImpl::openDInput(unsigned int index)
 
                     result = m_device->GetProperty(DIPROP_AXISMODE, &property.diph);
 
+                    // Some DirectInput implementations, e.g. the one in Proton, don't support querying the axis mode
                     if (result == DIERR_UNSUPPORTED)
                     {
-                        err() << "Failed to get DirectInput device axis mode for device "
-                              << std::quoted(m_identification.name.toAnsiString())
-                              << ": Because this operation is unsupported. "
-                              << "This is known to happen under Proton, "
-                              << "treating the device as if already in absolute axis mode." << std::endl;
+                        err() << "Querying the axis mode isn't supported for DirectInput device "
+                              << std::quoted(m_identification.name.toAnsiString()) << ", assuming absolute axis mode"
+                              << std::endl;
                         property.dwData = DIPROPAXISMODE_ABS;
                     }
                     else if (FAILED(result))
