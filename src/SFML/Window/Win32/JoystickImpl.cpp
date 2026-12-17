@@ -721,7 +721,15 @@ bool JoystickImpl::openDInput(unsigned int index)
 
                     result = m_device->GetProperty(DIPROP_AXISMODE, &property.diph);
 
-                    if (FAILED(result))
+                    // Some DirectInput implementations, e.g. the one in Proton, don't support querying the axis mode
+                    if (result == DIERR_UNSUPPORTED)
+                    {
+                        err() << "Querying the axis mode isn't supported for DirectInput device "
+                              << std::quoted(m_identification.name.toAnsiString()) << ", assuming absolute axis mode"
+                              << std::endl;
+                        property.dwData = DIPROPAXISMODE_ABS;
+                    }
+                    else if (FAILED(result))
                     {
                         err() << "Failed to get DirectInput device axis mode for device "
                               << std::quoted(m_identification.name.toAnsiString()) << ": " << result << std::endl;
@@ -769,6 +777,9 @@ bool JoystickImpl::openDInput(unsigned int index)
                     {
                         if (m_identification.vendorId && m_identification.productId)
                         {
+                            err() << "Blacklisting failing device " << std::quoted(m_identification.name.toAnsiString())
+                                  << " to prevent repeated attempts at its initialization" << std::endl;
+
                             JoystickBlacklistEntry entry{};
                             entry.vendorId  = m_identification.vendorId;
                             entry.productId = m_identification.productId;
