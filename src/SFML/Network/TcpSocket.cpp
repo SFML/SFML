@@ -35,6 +35,7 @@
 #include <SFML/System/String.hpp>
 #include <SFML/System/Version.hpp>
 
+#if SFML_USE_MBEDTLS
 #include <mbedtls/version.h>
 #if (MBEDTLS_VERSION_MAJOR < 4)
 #include <mbedtls/ctr_drbg.h>
@@ -51,6 +52,7 @@
 #include <Security/Security.h>
 
 #include <CoreFoundation/CoreFoundation.h>
+#endif
 #endif
 
 #include <algorithm>
@@ -77,6 +79,7 @@ constexpr int flags = MSG_NOSIGNAL;
 constexpr int flags = 0;
 #endif
 
+#if SFML_USE_MBEDTLS
 std::string tlsErrorString(int errnum)
 {
     std::array<char, 1024> buffer{};
@@ -394,12 +397,28 @@ struct MbedTlsSharedState
 };
 
 [[maybe_unused]] MbedTlsSharedState mbedTlsSharedState;
+#endif
 } // namespace
+
+#if !SFML_USE_MBEDTLS
+namespace
+{
+sf::TcpSocket::TlsStatus unsupportedTlsStatus(const sf::TcpSocket& socket)
+{
+    if (!socket.getRemoteAddress().has_value())
+        return sf::TcpSocket::TlsStatus::NotConnected;
+
+    sf::err() << "SFML was built without TLS support" << std::endl;
+    return sf::TcpSocket::TlsStatus::Error;
+}
+} // namespace
+#endif
 
 namespace sf
 {
 struct TcpSocket::Impl
 {
+#if SFML_USE_MBEDTLS
     TcpSocket::TlsStatus setupTls(
         TcpSocket&        socket,
         const sf::String& hostname,
@@ -709,6 +728,7 @@ struct TcpSocket::Impl
     };
 
     std::optional<TlsState> tlsState;
+#endif
 };
 
 
@@ -945,6 +965,7 @@ Socket::Status TcpSocket::connect(IpAddress remoteAddress, unsigned short remote
 ////////////////////////////////////////////////////////////
 void TcpSocket::disconnect()
 {
+#if SFML_USE_MBEDTLS
     if (m_impl->tlsState)
     {
         if (m_impl->tlsState->handshakeComplete)
@@ -957,6 +978,7 @@ void TcpSocket::disconnect()
 
         m_impl->tlsState.reset();
     }
+#endif
 
     // Close the socket
     close();
@@ -967,6 +989,7 @@ void TcpSocket::disconnect()
 
 
 ////////////////////////////////////////////////////////////
+#if SFML_USE_MBEDTLS
 TcpSocket::TlsStatus TcpSocket::setupTlsClient(const String& hostname, bool verifyPeer)
 {
     return m_impl->setupTls(*this, hostname, verifyPeer, nullptr, 0, nullptr, 0, nullptr, 0);
@@ -1073,6 +1096,42 @@ std::optional<std::string> TcpSocket::getCurrentCiphersuiteName() const
 
     return std::nullopt;
 }
+#else
+TcpSocket::TlsStatus TcpSocket::setupTlsClient(const String&, bool)
+{
+    return unsupportedTlsStatus(*this);
+}
+
+TcpSocket::TlsStatus TcpSocket::setupTlsClient(const sf::String&, const char*)
+{
+    return unsupportedTlsStatus(*this);
+}
+
+TcpSocket::TlsStatus TcpSocket::setupTlsClient(const String&, const std::byte*, std::size_t)
+{
+    return unsupportedTlsStatus(*this);
+}
+
+TcpSocket::TlsStatus TcpSocket::setupTlsClient(const sf::String&, std::string_view)
+{
+    return unsupportedTlsStatus(*this);
+}
+
+TcpSocket::TlsStatus TcpSocket::setupTlsServer(const std::byte*, std::size_t, const std::byte*, std::size_t, const std::byte*, std::size_t)
+{
+    return unsupportedTlsStatus(*this);
+}
+
+TcpSocket::TlsStatus TcpSocket::setupTlsServer(std::string_view, std::string_view, std::string_view)
+{
+    return unsupportedTlsStatus(*this);
+}
+
+std::optional<std::string> TcpSocket::getCurrentCiphersuiteName() const
+{
+    return std::nullopt;
+}
+#endif
 
 
 ////////////////////////////////////////////////////////////
@@ -1101,6 +1160,7 @@ Socket::Status TcpSocket::send(const void* data, std::size_t size, std::size_t& 
     int result = 0;
     for (sent = 0; sent < size; sent += static_cast<std::size_t>(result))
     {
+#if SFML_USE_MBEDTLS
         if (m_impl->tlsState)
         {
             // Handle sending over a TLS stream
@@ -1146,6 +1206,7 @@ Socket::Status TcpSocket::send(const void* data, std::size_t size, std::size_t& 
             }
         }
         else
+#endif
         {
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wuseless-cast"
@@ -1188,6 +1249,7 @@ Socket::Status TcpSocket::receive(void* data, std::size_t size, std::size_t& rec
 
     auto sizeReceived = 0;
 
+#if SFML_USE_MBEDTLS
     if (m_impl->tlsState)
     {
         // Handle receiving over a TLS stream
@@ -1236,6 +1298,7 @@ Socket::Status TcpSocket::receive(void* data, std::size_t size, std::size_t& rec
             m_impl->tlsState.reset();
     }
     else
+#endif
     {
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wuseless-cast"

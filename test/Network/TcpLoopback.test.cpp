@@ -144,6 +144,7 @@ TEST_CASE("[Network] sf::Tcp Loopback (IPv4)", runIpV4LoopbackTests())
         CHECK(std::equal(buffer.begin(), buffer.end(), testData.begin()));
     }
 
+#if SFML_USE_MBEDTLS
     SECTION("TLS")
     {
         sf::TcpSocket serverSocket;
@@ -239,6 +240,7 @@ TEST_CASE("[Network] sf::Tcp Loopback (IPv4)", runIpV4LoopbackTests())
 
         CHECK(std::equal(buffer.begin(), buffer.end(), testData.begin()));
     }
+#endif
 }
 
 TEST_CASE("[Network] sf::Tcp Loopback (IPv6)", runIpV6LoopbackTests())
@@ -333,6 +335,7 @@ TEST_CASE("[Network] sf::Tcp Loopback (IPv6)", runIpV6LoopbackTests())
             CHECK(std::equal(buffer.begin(), buffer.end(), testData.begin()));
         }
 
+#if SFML_USE_MBEDTLS
         SECTION("TLS")
         {
             sf::TcpSocket serverSocket;
@@ -428,6 +431,7 @@ TEST_CASE("[Network] sf::Tcp Loopback (IPv6)", runIpV6LoopbackTests())
 
             CHECK(std::equal(buffer.begin(), buffer.end(), testData.begin()));
         }
+#endif
     }
 
     SECTION("IPv4 Client")
@@ -506,6 +510,7 @@ TEST_CASE("[Network] sf::Tcp Loopback (IPv6)", runIpV6LoopbackTests())
             CHECK(std::equal(buffer.begin(), buffer.end(), testData.begin()));
         }
 
+#if SFML_USE_MBEDTLS
         SECTION("TLS")
         {
             sf::TcpSocket serverSocket;
@@ -601,5 +606,6 @@ TEST_CASE("[Network] sf::Tcp Loopback (IPv6)", runIpV6LoopbackTests())
 
             CHECK(std::equal(buffer.begin(), buffer.end(), testData.begin()));
         }
+#endif
     }
 }
