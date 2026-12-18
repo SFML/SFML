@@ -30,6 +30,7 @@
 #import <SFML/Window/macOS/SFOpenGLView.h>
 #import <SFML/Window/macOS/SFSilentResponder.h>
 #include <SFML/Window/macOS/WindowImplCocoa.hpp>
+#import <SFML/Window/macOS/SFKeyboardModifiersHelper.h>
 
 #include <SFML/System/Err.hpp>
 
@@ -293,7 +294,12 @@
     [self updateCursorGrabbed];
 
     if (m_requester)
+    {
         m_requester->windowFocusGained();
+        
+        CGEventFlags modifiers = CGEventSourceFlagsState(kCGEventSourceStateHIDSystemState);
+        handleModifiersChanged(modifiers, *m_requester);
+    }
 
     if ([self isFullscreen])
         [self enterFullscreen];
