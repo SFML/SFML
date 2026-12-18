@@ -28,6 +28,7 @@
 ////////////////////////////////////////////////////////////
 #import <SFML/Window/macOS/SFOpenGLView+mouse_priv.h>
 #import <SFML/Window/macOS/SFOpenGLView.h>
+#import <SFML/Window/macOS/SFKeyboardModifiersHelper.h>
 #include <SFML/Window/macOS/WindowImplCocoa.hpp>
 
 #include <algorithm>
@@ -137,6 +138,9 @@
 
     if (m_requester != nil)
     {
+        NSUInteger modifiers = [theEvent modifierFlags];
+        handleModifiersChanged(modifiers, *m_requester);
+
         NSPoint loc = [self cursorPositionFromEvent:theEvent];
 
         if (button)
@@ -182,6 +186,9 @@
 
     if (m_requester != nil)
     {
+        NSUInteger modifiers = [theEvent modifierFlags];
+        handleModifiersChanged(modifiers, *m_requester);
+
         NSPoint loc = [self cursorPositionFromEvent:theEvent];
 
         if (button)
