@@ -26,9 +26,9 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
+#import <SFML/Window/macOS/SFKeyboardModifiersHelper.h>
 #import <SFML/Window/macOS/SFOpenGLView+mouse_priv.h>
 #import <SFML/Window/macOS/SFOpenGLView.h>
-#import <SFML/Window/macOS/SFKeyboardModifiersHelper.h>
 #include <SFML/Window/macOS/WindowImplCocoa.hpp>
 
 #include <algorithm>
