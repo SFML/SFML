@@ -205,11 +205,20 @@ void Image::resize(Vector2u size, const std::uint8_t* pixels)
 {
     if (pixels && size.x && size.y)
     {
-        // Create a new pixel buffer first for exception safety's sake
-        std::vector<std::uint8_t> newPixels(pixels, pixels + size.x * size.y * 4);
+        const size_t destSize = size.x * size.y * 4;
+        if (destSize == m_pixels.size())
+        {
+            // Input buffer and internal buffer sizes match, a direct copy is possible
+            std::copy(pixels, pixels + destSize, m_pixels.data());
+        }
+        else
+        {
+            // Create a new pixel buffer first for exception safety's sake
+            std::vector<std::uint8_t> newPixels(pixels, pixels + destSize);
 
-        // Commit the new pixel buffer
-        m_pixels = std::move(newPixels);
+            // Commit the new pixel buffer
+            m_pixels = std::move(newPixels);
+        }
 
         // Assign the new size
         m_size = size;
