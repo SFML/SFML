@@ -92,11 +92,32 @@ public:
     /// \param data        Pointer to the sequence of bytes to append
     /// \param sizeInBytes Number of bytes to append
     ///
+    /// \see `read`
     /// \see `clear`
     /// \see `getReadPosition`
     ///
     ////////////////////////////////////////////////////////////
     void append(const void* data, std::size_t sizeInBytes);
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Read raw bytes from the packet
+    ///
+    /// Copies bytes from the current reading position without
+    /// converting their byte order and advances past them.
+    /// If the packet has too few bytes left or the destination
+    /// is null for a non-empty read, the packet becomes invalid.
+    /// In that case, the destination and reading position are unchanged.
+    ///
+    /// \param data        Destination buffer
+    /// \param sizeInBytes Number of bytes to read
+    ///
+    /// \return Reference to the packet
+    ///
+    /// \see `append`
+    /// \see `getReadPosition`
+    ///
+    ////////////////////////////////////////////////////////////
+    Packet& read(void* data, std::size_t sizeInBytes);
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the current reading position in the packet
