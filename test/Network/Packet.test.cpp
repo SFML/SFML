@@ -83,6 +83,49 @@ TEST_CASE("[Network] sf::Packet")
 
     static constexpr std::array data = {1, 2, 3, 4, 5, 6};
 
+    SECTION("Read raw bytes between typed fields")
+    {
+        sf::Packet           packet;
+        constexpr std::array bytes = {'a', '\0', 'b'};
+        packet << std::uint16_t{1};
+        packet.append(bytes.data(), bytes.size());
+        packet << std::uint16_t{2};
+
+        std::uint16_t       header{};
+        std::uint16_t       trailer{};
+        std::array<char, 3> copy{};
+        packet >> header;
+        packet.read(copy.data(), copy.size()) >> trailer;
+
+        CHECK(bool{packet});
+        CHECK(header == 1);
+        CHECK(copy == bytes);
+        CHECK(trailer == 2);
+        CHECK(packet.endOfPacket());
+    }
+
+    SECTION("Raw reads are all or nothing")
+    {
+        sf::Packet packet;
+        packet << std::uint8_t{1};
+        std::array<char, 2> copy{'x', 'y'};
+        const auto          original = copy;
+
+        CHECK(bool{packet.read(nullptr, 0)});
+        CHECK_FALSE(bool{packet.read(copy.data(), copy.size())});
+        CHECK_FALSE(bool{packet.read(copy.data(), 1)});
+        CHECK(copy == original);
+        CHECK(packet.getReadPosition() == 0);
+    }
+
+    SECTION("Read into a null destination")
+    {
+        sf::Packet packet;
+        packet << std::uint8_t{1};
+        CHECK_FALSE(bool{packet.read(nullptr, 1)});
+        CHECK(packet.getReadPosition() == 0);
+    }
+
     SECTION("Append and clear")
     {
         sf::Packet packet;

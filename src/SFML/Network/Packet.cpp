@@ -53,6 +53,24 @@ void Packet::append(const void* data, std::size_t sizeInBytes)
 
 
 ////////////////////////////////////////////////////////////
+Packet& Packet::read(void* data, std::size_t sizeInBytes)
+{
+    if (sizeInBytes == 0)
+        return *this;
+
+    if (!data)
+        m_isValid = false;
+    else if (checkSize(sizeInBytes))
+    {
+        std::memcpy(data, &m_data[m_readPos], sizeInBytes);
+        m_readPos += sizeInBytes;
+    }
+
+    return *this;
+}
+
+
+////////////////////////////////////////////////////////////
 std::size_t Packet::getReadPosition() const
 {
     return m_readPos;
