@@ -364,6 +364,13 @@ void String::erase(std::size_t position, std::size_t count)
 
 
 ////////////////////////////////////////////////////////////
+String::Iterator String::erase(ConstIterator first, ConstIterator last)
+{
+    return m_string.erase(first, last);
+}
+
+
+////////////////////////////////////////////////////////////
 void String::insert(std::size_t position, const String& str)
 {
     m_string.insert(position, str.m_string);
