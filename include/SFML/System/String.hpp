@@ -233,6 +233,16 @@ public:
     String(std::u32string_view utf32String);
 
     ////////////////////////////////////////////////////////////
+    /// \brief Construct from String iterators
+    ///
+    /// \param begin start of range to construct from
+    /// \param end   end of range to construct from
+    ///
+    ////////////////////////////////////////////////////////////
+    template <class InputIterator>
+    String(InputIterator begin, InputIterator end);
+
+    ////////////////////////////////////////////////////////////
     /// \brief Create a new `sf::String` from a UTF-8 encoded string
     ///
     /// \param begin       Forward iterator to the beginning of the UTF-8 sequence
@@ -457,6 +467,20 @@ public:
     void erase(std::size_t position, std::size_t count = 1);
 
     ////////////////////////////////////////////////////////////
+    /// \brief Erase a range of characters from the string
+    ///
+    /// This function removes all characters from `begin` to `last`.
+    ///
+    /// \param first Iterator to first character to erase
+    /// \param last  Iterator to one-past-the-last character to erase
+    ///
+    /// \return Iterator pointing to the character last pointed to before
+    ///         the erase, or end() if no such character exists.
+    /// 
+    ////////////////////////////////////////////////////////////
+    Iterator erase(ConstIterator first, ConstIterator last);
+
+    ////////////////////////////////////////////////////////////
     /// \brief Insert one or more characters into the string
     ///
     /// This function inserts the characters of `str`
@@ -467,6 +491,23 @@ public:
     ///
     ////////////////////////////////////////////////////////////
     void insert(std::size_t position, const String& str);
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Inserts a range of characters into the string
+    ///
+    /// This function inserts characters in the range `begin` to `last`,
+    /// at a location specified by `position`.
+    ///
+    /// \param position Iterator indicating where the range is inserted
+    /// \param first    Iterator to first character to insert
+    /// \param last     Iterator to one-past-the-last character to insert
+    ///
+    /// \return An iterator which refers to the copy of the first inserted
+    ///         character, or `position` if no characters were inserted.
+    /// 
+    ////////////////////////////////////////////////////////////
+    template <class InputIterator>
+    Iterator insert(ConstIterator position, InputIterator first, InputIterator last);
 
     ////////////////////////////////////////////////////////////
     /// \brief Find a sequence of one or more characters in the string

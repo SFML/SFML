@@ -33,6 +33,13 @@
 namespace sf
 {
 ////////////////////////////////////////////////////////////
+template <class InputIterator>
+String::String(InputIterator begin, InputIterator end) : m_string(begin, end)
+{
+}
+
+
+////////////////////////////////////////////////////////////
 template <typename T>
 String String::fromUtf8(T begin, T end, std::optional<char32_t> replacement)
 {
@@ -59,6 +66,14 @@ String String::fromUtf32(T begin, T end)
     String string;
     string.m_string.assign(begin, end);
     return string;
+}
+
+
+////////////////////////////////////////////////////////////
+template <class InputIterator>
+String::Iterator String::insert(ConstIterator position, InputIterator first, InputIterator last)
+{
+    return m_string.insert(position, first, last);
 }
 
 } // namespace sf
